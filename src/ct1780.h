@@ -1,3 +1,6 @@
+// Copyright (C) 2026 James Morris
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // Driver for the CT1780 1-Wire K-type thermocouple converter, as used on the
 // DFRobot Gravity SEN0656 board, on top of the pico-examples PIO 1-Wire
 // library.

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 James Morris
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // ht-sensor: high-temperature probe display and serial logger for a
 // DFRobot Gravity CT1780 K-type thermocouple board on a Raspberry Pi Pico 2.
 //

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 James Morris
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <string.h>
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"

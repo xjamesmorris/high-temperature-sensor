@@ -153,7 +153,15 @@ real CT1780**. To check them, unplug the thermocouple: if the display shows
 build with `CT1780_CHECK_FAULT=0`. `?` prints the raw scratchpad for looking
 into this.
 
+## License
+
+ht-sensor is licensed under the GNU General Public License v3.0 or later. The
+full text is in [LICENSE](LICENSE).
+
 ## Third-party code
+
+These files keep their own BSD-3-Clause license, which is compatible with the
+GPL:
 
 - `lib/onewire_library/`: the PIO 1-Wire driver from
   [pico-examples](https://github.com/raspberrypi/pico-examples) `pio/onewire`
