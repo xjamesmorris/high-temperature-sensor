@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="780" viewBox="0 0 1180 780" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">ht-sensor wiring</title>
+<desc id="desc">Raspberry Pi Pico 2 wired to a DFRobot Gravity CT1780 thermocouple amplifier (+ to 3V3(OUT) pin 36, minus to GND pin 28, D to GP19 pin 25, optional 4.7 kilohm pull-up from D to 3V3) and an optional SSD1306 128x32 I2C OLED (VCC to 3V3(OUT) pin 36, GND to pin 8, SDA to GP4 pin 6, SCL to GP5 pin 7).</desc>
+<rect x="0.5" y="0.5" width="1179" height="779" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<text x="28.0" y="42.0" font-size="22" fill="#1b1f24" font-weight="bold" text-anchor="start" >ht-sensor wiring</text>
+<text x="28.0" y="64.0" font-size="12.5" fill="#57606a" font-weight="normal" text-anchor="start" >Raspberry Pi Pico 2, top view, USB on the left. Pins as the firmware uses them.</text>
+<rect x="955" y="62" width="205" height="170" rx="12" fill="#fff4e6" stroke="#f08c00" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="971.0" y="87.0" font-size="13.5" fill="#d9480f" font-weight="bold" text-anchor="start" >Oven / dryer</text>
+<path d="M1000 222 q -6 -7 0 -14 q 6 -7 0 -14" fill="none" stroke="#ffa94d" stroke-width="2" stroke-linecap="round"/>
+<path d="M1050 222 q -6 -7 0 -14 q 6 -7 0 -14" fill="none" stroke="#ffa94d" stroke-width="2" stroke-linecap="round"/>
+<path d="M1100 222 q -6 -7 0 -14 q 6 -7 0 -14" fill="none" stroke="#ffa94d" stroke-width="2" stroke-linecap="round"/>
+<text x="971.0" y="170.0" font-size="11" fill="#495057" font-weight="normal" text-anchor="start" >K-type probe: only the tip</text>
+<text x="971.0" y="186.0" font-size="11" fill="#495057" font-weight="normal" text-anchor="start" >goes in (probe rated 0–800 °C)</text>
+<path d="M872 118 H905 L921 136 H935" fill="none" stroke="#1971c2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M872 162 H905 L921 144 H935" fill="none" stroke="#e03131" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M933 140 H990" stroke="#5c636a" stroke-width="10" stroke-linecap="round"/>
+<path d="M990 140 H1128" stroke="#adb5bd" stroke-width="7" stroke-linecap="round"/>
+<path d="M994 138 H1124" stroke="#f1f3f5" stroke-width="1.6" stroke-linecap="round"/>
+<text x="879.0" y="109.0" font-size="10" fill="#1971c2" font-weight="bold" text-anchor="start" >BLUE−</text>
+<text x="879.0" y="180.0" font-size="10" fill="#c92a2a" font-weight="bold" text-anchor="start" >+RED</text>
+<rect x="520" y="78" width="340" height="122" rx="8" fill="#24527a" stroke="#183a57" stroke-width="1.5"/>
+<text x="670.0" y="101.0" font-size="13.5" fill="#ffffff" font-weight="bold" text-anchor="middle" >DFRobot Gravity CT1780 (SEN0656)</text>
+<text x="670.0" y="119.0" font-size="11.5" fill="#d0e2f2" font-weight="normal" text-anchor="middle" >1-Wire K-type thermocouple amplifier</text>
+<text x="670.0" y="137.0" font-size="10.5" fill="#ffd8a8" font-weight="normal" text-anchor="middle" font-style="italic">Keep out of the oven: board rated −40–125 °C</text>
+<text x="649.0" y="160.0" font-size="9.5" fill="#9fc0dd" font-weight="normal" text-anchor="middle" >Gravity connector</text>
+<rect x="832" y="96" width="40" height="88" rx="3" fill="#4a8f5f" stroke="#2f6b43" stroke-width="1.5"/>
+<circle cx="852" cy="118" r="9" fill="#ced4da" stroke="#868e96" stroke-width="1.5"/>
+<path d="M846 124 L858 112" stroke="#6c757d" stroke-width="2"/>
+<circle cx="852" cy="162" r="9" fill="#ced4da" stroke="#868e96" stroke-width="1.5"/>
+<path d="M846 168 L858 156" stroke="#6c757d" stroke-width="2"/>
+<rect x="565.0" y="188" width="16" height="12" rx="2" fill="#d4af37" stroke="#a8862a"/>
+<text x="573.0" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >+</text>
+<rect x="640.8" y="188" width="16" height="12" rx="2" fill="#d4af37" stroke="#a8862a"/>
+<text x="648.8" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >−</text>
+<rect x="717.0" y="188" width="16" height="12" rx="2" fill="#d4af37" stroke="#a8862a"/>
+<text x="725.0" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >D</text>
+<rect x="370" y="600" width="250" height="100" rx="6" fill="#1f2933" stroke="#0b1015" stroke-width="1.5"/>
+<rect x="393.0" y="600" width="14" height="9" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<text x="400.0" y="621.0" font-size="9.5" fill="#e9ecef" font-weight="bold" text-anchor="middle" >VCC</text>
+<rect x="464.0" y="600" width="14" height="9" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<text x="471.0" y="621.0" font-size="9.5" fill="#e9ecef" font-weight="bold" text-anchor="middle" >SDA</text>
+<rect x="524.0" y="600" width="14" height="9" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<text x="531.0" y="621.0" font-size="9.5" fill="#e9ecef" font-weight="bold" text-anchor="middle" >SCL</text>
+<rect x="584.0" y="600" width="14" height="9" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<text x="591.0" y="621.0" font-size="9.5" fill="#e9ecef" font-weight="bold" text-anchor="middle" >GND</text>
+<rect x="395" y="628" width="200" height="50" rx="2" fill="#05080c" stroke="#343a40"/>
+<text x="495.0" y="663.0" font-size="27" fill="#74c0fc" font-weight="bold" text-anchor="middle" font-family="Menlo, Consolas, DejaVu Sans Mono, monospace" letter-spacing="2">21.5°C</text>
+<text x="495.0" y="720.0" font-size="11.5" fill="#343a40" font-weight="bold" text-anchor="middle" >SSD1306 128×32 I²C OLED (optional)</text>
+<text x="495.0" y="736.0" font-size="10" fill="#868e96" font-weight="normal" text-anchor="middle" >I²C address 0x3C</text>
+<rect x="330" y="300" width="510" height="210" rx="10" fill="#1f7a45" stroke="#145c32" stroke-width="1.5"/>
+<rect x="304" y="383" width="38" height="44" rx="3" fill="#c3c9d0" stroke="#7d848c" stroke-width="1.5"/>
+<rect x="309" y="393" width="9" height="24" rx="1.5" fill="#8a929b"/>
+<text x="0" y="0" font-size="8.5" fill="#343a40" font-weight="bold" text-anchor="middle" transform="translate(333 405) rotate(-90)">USB</text>
+<text x="585.0" y="404.0" font-size="15" fill="#ffffff" font-weight="bold" text-anchor="middle" >Raspberry Pi Pico 2</text>
+<text x="585.0" y="421.0" font-size="10.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >RP2350</text>
+<circle cx="344.0" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="344.0" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="344.0" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >1</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(347.0 471) rotate(-90)">GP0</text>
+<circle cx="369.4" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="369.4" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="369.4" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >2</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(372.4 471) rotate(-90)">GP1</text>
+<rect x="388.3" y="487.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="394.8" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="394.8" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >3</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(397.8 471) rotate(-90)">GND</text>
+<circle cx="420.2" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="420.2" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="420.2" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >4</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(423.2 471) rotate(-90)">GP2</text>
+<circle cx="445.6" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="445.6" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="445.6" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >5</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(448.6 471) rotate(-90)">GP3</text>
+<circle cx="471.0" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="471.0" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="471.0" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >6</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="start" transform="translate(474.0 471) rotate(-90)">GP4</text>
+<circle cx="496.4" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="496.4" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="496.4" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >7</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="start" transform="translate(499.4 471) rotate(-90)">GP5</text>
+<rect x="515.3" y="487.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="521.8" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="521.8" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >8</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="start" transform="translate(524.8 471) rotate(-90)">GND</text>
+<circle cx="547.2" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="547.2" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="547.2" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >9</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(550.2 471) rotate(-90)">GP6</text>
+<circle cx="572.6" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="572.6" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="572.6" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >10</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(575.6 471) rotate(-90)">GP7</text>
+<circle cx="598.0" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="598.0" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="598.0" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >11</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(601.0 471) rotate(-90)">GP8</text>
+<circle cx="623.4" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="623.4" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="623.4" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >12</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(626.4 471) rotate(-90)">GP9</text>
+<rect x="642.3" y="487.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="648.8" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="648.8" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >13</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(651.8 471) rotate(-90)">GND</text>
+<circle cx="674.2" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="674.2" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="674.2" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >14</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(677.2 471) rotate(-90)">GP10</text>
+<circle cx="699.6" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="699.6" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="699.6" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >15</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(702.6 471) rotate(-90)">GP11</text>
+<circle cx="725.0" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="725.0" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="725.0" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >16</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(728.0 471) rotate(-90)">GP12</text>
+<circle cx="750.4" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="750.4" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="750.4" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >17</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(753.4 471) rotate(-90)">GP13</text>
+<rect x="769.3" y="487.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="775.8" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="775.8" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >18</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(778.8 471) rotate(-90)">GND</text>
+<circle cx="801.2" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="801.2" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="801.2" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >19</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(804.2 471) rotate(-90)">GP14</text>
+<circle cx="826.6" cy="494" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="826.6" cy="494" r="2.8" fill="#2a2a2a"/>
+<text x="826.6" y="481.5" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >20</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="start" transform="translate(829.6 471) rotate(-90)">GP15</text>
+<circle cx="826.6" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="826.6" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="826.6" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >21</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(829.6 338) rotate(-90)">GP16</text>
+<circle cx="801.2" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="801.2" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="801.2" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >22</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(804.2 338) rotate(-90)">GP17</text>
+<rect x="769.3" y="309.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="775.8" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="775.8" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >23</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(778.8 338) rotate(-90)">GND</text>
+<circle cx="750.4" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="750.4" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="750.4" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >24</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(753.4 338) rotate(-90)">GP18</text>
+<circle cx="725.0" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="725.0" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="725.0" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >25</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="end" transform="translate(728.0 338) rotate(-90)">GP19</text>
+<circle cx="699.6" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="699.6" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="699.6" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >26</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(702.6 338) rotate(-90)">GP20</text>
+<circle cx="674.2" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="674.2" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="674.2" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >27</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(677.2 338) rotate(-90)">GP21</text>
+<rect x="642.3" y="309.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="648.8" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="648.8" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >28</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="end" transform="translate(651.8 338) rotate(-90)">GND</text>
+<circle cx="623.4" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="623.4" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="623.4" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >29</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(626.4 338) rotate(-90)">GP22</text>
+<circle cx="598.0" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="598.0" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="598.0" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >30</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(601.0 338) rotate(-90)">RUN</text>
+<circle cx="572.6" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="572.6" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="572.6" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >31</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(575.6 338) rotate(-90)">GP26</text>
+<circle cx="547.2" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="547.2" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="547.2" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >32</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(550.2 338) rotate(-90)">GP27</text>
+<rect x="515.3" y="309.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="521.8" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="521.8" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >33</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(524.8 338) rotate(-90)">AGND</text>
+<circle cx="496.4" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="496.4" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="496.4" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >34</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(499.4 338) rotate(-90)">GP28</text>
+<circle cx="471.0" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="471.0" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="471.0" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >35</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(474.0 338) rotate(-90)">ADC_VREF</text>
+<circle cx="445.6" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="445.6" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="445.6" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >36</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="end" transform="translate(448.6 338) rotate(-90)">3V3(OUT)</text>
+<circle cx="420.2" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="420.2" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="420.2" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >37</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(423.2 338) rotate(-90)">3V3_EN</text>
+<rect x="388.3" y="309.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="394.8" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="394.8" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >38</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(397.8 338) rotate(-90)">GND</text>
+<circle cx="369.4" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="369.4" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="369.4" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >39</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(372.4 338) rotate(-90)">VSYS</text>
+<circle cx="344.0" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
+<circle cx="344.0" cy="316" r="2.8" fill="#2a2a2a"/>
+<text x="344.0" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >40</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(347.0 338) rotate(-90)">VBUS</text>
+<circle cx="445.6" cy="316" r="9.5" fill="none" stroke="#e03131" stroke-width="2.5"/>
+<circle cx="648.8" cy="316" r="9.5" fill="none" stroke="#212529" stroke-width="2.5"/>
+<circle cx="725.0" cy="316" r="9.5" fill="none" stroke="#2f9e44" stroke-width="2.5"/>
+<circle cx="471.0" cy="494" r="9.5" fill="none" stroke="#1c7ed6" stroke-width="2.5"/>
+<circle cx="496.4" cy="494" r="9.5" fill="none" stroke="#f59f00" stroke-width="2.5"/>
+<circle cx="521.8" cy="494" r="9.5" fill="none" stroke="#212529" stroke-width="2.5"/>
+<path d="M445.6 316 V250 H573 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 285 H270 V570 H400 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M648.8 316 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M725.0 316 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M471.0 494 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M496.4 494 V545 H531 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M521.8 494 V530 H591 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 316 V250 H573 V196" fill="none" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 285 H270 V570 H400 V604" fill="none" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M648.8 316 V196" fill="none" stroke="#212529" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M725.0 316 V196" fill="none" stroke="#2f9e44" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M471.0 494 V604" fill="none" stroke="#1c7ed6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M496.4 494 V545 H531 V604" fill="none" stroke="#f59f00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M521.8 494 V530 H591 V604" fill="none" stroke="#212529" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="445.6" cy="316" r="4.2" fill="#e03131"/>
+<circle cx="648.8" cy="316" r="4.2" fill="#212529"/>
+<circle cx="725.0" cy="316" r="4.2" fill="#2f9e44"/>
+<circle cx="471.0" cy="494" r="4.2" fill="#1c7ed6"/>
+<circle cx="496.4" cy="494" r="4.2" fill="#f59f00"/>
+<circle cx="521.8" cy="494" r="4.2" fill="#212529"/>
+<circle cx="445.6" cy="285" r="5.5" fill="#e03131" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M573 225 H590 M632 225 H642.8 A6 6 0 0 1 654.8 225 H725" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+<path d="M573 225 H590 M632 225 H642.8 A6 6 0 0 1 654.8 225 H725" fill="none" stroke="#868e96" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="590" y="218.5" width="42" height="13" rx="5" fill="#e9d8a6" stroke="#b59f5b"/>
+<rect x="597" y="218.5" width="4" height="13" fill="#fcc419"/>
+<rect x="604" y="218.5" width="4" height="13" fill="#7048e8"/>
+<rect x="611" y="218.5" width="4" height="13" fill="#e03131"/>
+<rect x="623" y="218.5" width="4" height="13" fill="#c9a227"/>
+<circle cx="573" cy="225" r="4" fill="#e03131" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="725" cy="225" r="4" fill="#2f9e44" stroke="#ffffff" stroke-width="1.2"/>
+<text x="562.0" y="222.0" font-size="11" fill="#343a40" font-weight="bold" text-anchor="end" >4.7 kΩ pull-up</text>
+<text x="562.0" y="237.0" font-size="10" fill="#495057" font-weight="normal" text-anchor="end" >add it if the sensor isn't found</text>
+<rect x="690" y="548" width="470" height="214" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="708.0" y="573.0" font-size="14" fill="#1b1f24" font-weight="bold" text-anchor="start" >Connections</text>
+<path d="M708 594.0 H728" stroke="#e03131" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="598.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 +</text>
+<text x="830.0" y="598.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="598.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >3V3(OUT), pin 36</text>
+<path d="M708 614.5 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="618.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 −</text>
+<text x="830.0" y="618.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="618.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GND, pin 28 (or any GND)</text>
+<path d="M708 635.0 H728" stroke="#2f9e44" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="639.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 D</text>
+<text x="830.0" y="639.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="639.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP19, pin 25 (1-Wire data)</text>
+<path d="M708 655.5 H728" stroke="#868e96" stroke-width="2.5" stroke-linecap="round"/>
+<text x="740.0" y="659.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >4.7 kΩ</text>
+<text x="830.0" y="659.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="659.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >between CT1780 D and 3V3, if needed</text>
+<path d="M708 676.0 H728" stroke="#e03131" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="680.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED VCC</text>
+<text x="830.0" y="680.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="680.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >3V3(OUT), pin 36</text>
+<path d="M708 696.5 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="700.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED GND</text>
+<text x="830.0" y="700.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="700.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GND, pin 8 (or any GND)</text>
+<path d="M708 717.0 H728" stroke="#1c7ed6" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="721.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SDA</text>
+<text x="830.0" y="721.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="721.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP4, pin 6 (I²C0)</text>
+<path d="M708 737.5 H728" stroke="#f59f00" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="741.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SCL</text>
+<text x="830.0" y="741.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
+<text x="852.0" y="741.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP5, pin 7 (I²C0)</text>
+<rect x="18" y="600" width="340" height="162" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="34.0" y="624.0" font-size="13.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >Notes</text>
+<text x="34.0" y="644.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• USB carries power and the serial console. The console</text>
+<text x="34.0" y="659.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   is also on UART0: GP0 TX (pin 1), GP1 RX (pin 2).</text>
+<text x="34.0" y="675.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Power the CT1780 from 3V3(OUT), not VBUS, so its</text>
+<text x="34.0" y="690.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   data line stays at 3.3 V logic.</text>
+<text x="34.0" y="706.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Any GND pin will do: they are the square pads.</text>
+<text x="34.0" y="721.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Readings fall as the probe heats? Swap its leads.</text>
+<text x="34.0" y="737.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• OLED pin order varies by module: match the labels.</text>
+<text x="34.0" y="752.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   Adafruit PiOLED: pins 1 3V3, 3 SDA, 5 SCL, 6 GND.</text>
+</svg>

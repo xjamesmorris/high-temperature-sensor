@@ -21,6 +21,8 @@ Author: James Morris <jmorris@namei.org>
 
 ### Wiring
 
+![Wiring diagram: the Pico 2's 3V3(OUT) pin 36 feeds both the CT1780's + and the OLED's VCC. CT1780 − goes to GND pin 28 and D to GP19 (pin 25), with an optional 4.7 kΩ pull-up from D to 3V3. The OLED's GND goes to pin 8, SDA to GP4 (pin 6) and SCL to GP5 (pin 7).](docs/wiring.svg)
+
 | Gravity CT1780 | Pico 2 |
 |---|---|
 | `+` (VCC) | 3V3(OUT), pin 36. Use 3.3 V, not VBUS, so the data line stays at 3.3 V logic. |
