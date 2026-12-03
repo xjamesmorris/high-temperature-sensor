@@ -1,0 +1,151 @@
+# ht-sensor
+
+A Raspberry Pi Pico 2 high-temperature probe display and serial logger, for
+3D-printing jobs like filament dryers, toaster-oven annealing and desiccant
+drying.
+
+It reads a DFRobot Gravity CT1780 1-Wire K-type thermocouple amplifier
+([SEN0656](https://wiki.dfrobot.com/SEN0656)). The live temperature goes to a
+128x32 SSD1306 OLED, and `seconds,temp_c` lines go to the serial console.
+
+## Hardware
+
+- Raspberry Pi Pico 2 (RP2350). The default build targets its RISC-V cores.
+- DFRobot Gravity CT1780 board with its K-type probe. The probe is rated
+  0–800 °C. The amplifier board itself is only rated −40–125 °C, so keep it
+  outside the oven.
+- Optional: SSD1306 128x32 I2C OLED, such as the Adafruit PiOLED. Without one,
+  the firmware runs serial-only.
+
+### Wiring
+
+| Gravity CT1780 | Pico 2 |
+|---|---|
+| `+` (VCC) | 3V3(OUT), pin 36. Use 3.3 V, not VBUS, so the data line stays at 3.3 V logic. |
+| `-` (GND) | GND, e.g. pin 23 or 28 |
+| `D` (1-Wire data) | GP19, pin 25 |
+| thermocouple | red lead → `+RED`, blue lead → `BLUE-` |
+
+| OLED | Pico 2 |
+|---|---|
+| SDA | GP4, pin 6 |
+| SCL | GP5, pin 7 |
+| VCC / GND | 3V3 / GND |
+
+**1-Wire pull-up:** the bus needs about 4.7 kΩ from `D` to 3V3. DFRobot
+doesn't document whether the Gravity board has one fitted. If the sensor is
+never found, add the resistor. The Pico's internal pull-up (~50 kΩ) is enabled,
+but it is too weak on its own.
+
+If readings fall when the probe is heated, the thermocouple leads are reversed.
+
+## Build and flash
+
+With the Raspberry Pi Pico VS Code extension, open the folder and use
+*Compile Project* / *Run Project*. From a shell, using the extension's tools:
+
+```sh
+~/.pico-sdk/cmake/v4.3.4/bin/cmake -S . -B build -G Ninja \
+    -DCMAKE_MAKE_PROGRAM=$HOME/.pico-sdk/ninja/v1.13.2/ninja
+~/.pico-sdk/ninja/v1.13.2/ninja -C build
+```
+
+Flash `build/ht-sensor.uf2` by holding BOOTSEL while plugging in and copying
+the file to the RP2350 drive, or run:
+
+```sh
+~/.pico-sdk/picotool/2.3.1/picotool/picotool load -fx build/ht-sensor.uf2
+```
+
+## Serial output
+
+The console runs on USB (CDC) and on UART0 (GP0 TX / GP1 RX, 115200 8N1). At
+boot the firmware waits up to 3 s for a USB terminal, so the banner isn't lost.
+
+```
+# ht-sensor 0.1.0: DFRobot Gravity CT1780 K-type thermocouple logger
+# 1-Wire data on GP19, OLED ok
+# sensor 3B:xx:xx:xx:xx:xx:xx:xx
+# uptime 0:00:01, logging every 5 s, columns: seconds,temp_c
+# commands: 'i <secs>' sets the log interval (1-3600), '?' shows this status
+seconds,temp_c
+5,23.25
+10,23.50
+15,nan
+```
+
+- `seconds` counts whole seconds since power-on. Lines land on multiples of the
+  interval.
+- `temp_c` is the thermocouple temperature, with 0.25 °C resolution. It reads
+  `nan` when there is no valid reading.
+- Every other line starts with `#`, so a captured log stays CSV once those
+  lines are dropped. Examples: the banner, command replies, and
+  `# sensor: ...` notices whenever the sensor status changes.
+
+To capture a run:
+
+```sh
+screen -L -Logfile run.log /dev/tty.usbmodem* 115200
+grep -v '^#' run.log > run.csv
+```
+
+### Commands
+
+Type a command and press Enter. Commands aren't echoed back.
+
+| Command | Effect |
+|---|---|
+| `i <secs>` or `interval <secs>` | Set the log interval, 1–3600 s. It is not saved across a reboot. |
+| `i` | Show the current interval. |
+| `?` or `help` | Reprint the banner and status, including the last raw scratchpad bytes. |
+
+## OLED
+
+The banner shows for 3 s. After that the screen updates once a second:
+
+- **Top two rows:** the temperature at double size, or a status in its place:
+  `NO PROBE` (no CT1780 answering), `BUS ERR` (CRC error or stuck bus),
+  `TC FAULT` (the converter flagged a thermocouple fault), or `RANGE`.
+- **Bottom row:** uptime (`H:MM:SS`) and the log interval.
+
+## Build-time options
+
+To change a default, add the define to `target_compile_definitions(ht-sensor ...)`
+in `CMakeLists.txt`:
+
+| Define | Default | Meaning |
+|---|---|---|
+| `LOG_INTERVAL_S` | 5 | Log interval at boot, in seconds. |
+| `OW_GPIO` | 19 | GPIO for the 1-Wire data line. |
+| `BANNER_MS` | 3000 | How long the OLED banner stays up after boot. |
+| `OLED_I2C_BAUD` | 100000 | OLED I2C clock. |
+| `CT1780_CHECK_FAULT` | 1 | Treat the scratchpad fault flag as a probe fault. |
+
+## CT1780 notes
+
+There is no public datasheet for the CT1780. The driver (`src/ct1780.c`)
+follows DFRobot's Arduino library,
+[DFRobot_CT1780](https://github.com/DFRobot/DFRobot_CT1780):
+
+- Family code 0x3B.
+- Convert T (0x44), then wait 750 ms.
+- Read the 9-byte scratchpad (0xBE), protected by CRC8.
+- Temperature is 14 bits × 0.25 °C in bytes 0–1.
+- The DIP switch address is in byte 4.
+
+That layout matches the MAX31850, so the driver also decodes the MAX31850's
+fault flags and cold-junction temperature. Those are **not yet verified on a
+real CT1780**. To check them, unplug the thermocouple: if the display shows
+`TC FAULT`, the fault flag works. If it keeps showing a temperature instead,
+build with `CT1780_CHECK_FAULT=0`. `?` prints the raw scratchpad for looking
+into this.
+
+## Third-party code
+
+- `lib/onewire_library/`: the PIO 1-Wire driver from
+  [pico-examples](https://github.com/raspberrypi/pico-examples) `pio/onewire`
+  (BSD-3-Clause, © 2023 mjcross). It has one local fix: a search error no longer
+  writes outside the results array.
+- `src/ssd1306.*` and `src/ssd1306_font.h`: adapted from the pico-examples
+  SSD1306 example (BSD-3-Clause, © Raspberry Pi). The changes add a few glyphs
+  and double-size text.

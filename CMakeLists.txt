@@ -1,0 +1,65 @@
+# == DO NOT EDIT THE FOLLOWING LINES for the Raspberry Pi Pico VS Code Extension to work ==
+if(WIN32)
+    set(USERHOME $ENV{USERPROFILE})
+else()
+    set(USERHOME $ENV{HOME})
+endif()
+set(sdkVersion 2.3.1)
+set(toolchainVersion RISCV_PICO_2_3_1_0)
+set(picotoolVersion 2.3.1)
+set(picoVscode ${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake)
+if (EXISTS ${picoVscode})
+    include(${picoVscode})
+endif()
+# ====================================================================================
+set(PICO_BOARD pico2 CACHE STRING "Board type")
+
+cmake_minimum_required(VERSION 3.13)
+
+# Pull in SDK (must be before project)
+include(pico_sdk_import.cmake)
+
+project(ht_sensor VERSION 0.1.0 LANGUAGES C CXX ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+
+# Wait up to 3 s at boot for a USB serial host to connect, so the startup
+# banner isn't lost. Boot carries on without one (e.g. on a USB power brick).
+set(PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS 3000)
+
+pico_sdk_init()
+
+add_subdirectory(lib/onewire_library)
+
+add_executable(ht-sensor
+    src/main.c
+    src/ct1780.c
+    src/ssd1306.c
+    )
+
+# Extra warnings for our own sources only (not the SDK or copied library)
+set_source_files_properties(src/main.c src/ct1780.c src/ssd1306.c
+    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+
+target_compile_definitions(ht-sensor PRIVATE
+    HT_SENSOR_VERSION="${PROJECT_VERSION}"
+    )
+
+target_link_libraries(ht-sensor
+    pico_stdlib
+    hardware_i2c
+    hardware_pio
+    onewire_library
+    )
+
+pico_set_program_name(ht-sensor "ht-sensor")
+pico_set_program_description(ht-sensor "High-temperature probe display and serial logger (DFRobot Gravity CT1780 K-type thermocouple)")
+pico_set_program_version(ht-sensor "${PROJECT_VERSION}")
+
+# serial console over both USB (CDC) and UART (GP0/GP1)
+pico_enable_stdio_usb(ht-sensor 1)
+pico_enable_stdio_uart(ht-sensor 1)
+
+# create map/bin/hex/uf2 files
+pico_add_extra_outputs(ht-sensor)

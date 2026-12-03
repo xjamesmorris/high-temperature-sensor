@@ -1,0 +1,166 @@
+#include <string.h>
+#include "pico/stdlib.h"
+#include "hardware/gpio.h"
+#include "ct1780.h"
+#include "ow_rom.h"
+
+#ifndef CT1780_CHECK_FAULT
+#define CT1780_CHECK_FAULT 1
+#endif
+
+#define CMD_CONVERT_T       0x44
+#define CMD_READ_SCRATCHPAD 0xBE
+
+// The vendor library waits this long for a conversion
+#define CONVERSION_MS 750
+
+// Valid range used by the vendor library
+#define TEMP_MIN_C (-270.0f)
+#define TEMP_MAX_C 1768.0f
+
+// Most CT1780s that will be looked at on one bus
+#define MAX_DEVICES 4
+
+// Dallas/Maxim 1-Wire CRC8 (polynomial x^8 + x^5 + x^4 + 1, LSB first)
+static uint8_t crc8(const uint8_t *data, size_t len) {
+    uint8_t crc = 0;
+    while (len--) {
+        uint8_t in = *data++;
+        for (int i = 0; i < 8; i++) {
+            uint8_t mix = (crc ^ in) & 0x01;
+            crc >>= 1;
+            if (mix) {
+                crc ^= 0x8C;
+            }
+            in >>= 1;
+        }
+    }
+    return crc;
+}
+
+bool ct1780_init(ct1780_t *dev, PIO pio, uint gpio) {
+    memset(dev, 0, sizeof(*dev));
+    if (!pio_can_add_program(pio, &onewire_program)) {
+        return false;
+    }
+    uint offset = pio_add_program(pio, &onewire_program);
+    if (!ow_init(&dev->ow, pio, offset, gpio)) {
+        return false;
+    }
+    // Replace the pad's default pull-down with the weak pull-up. This isn't
+    // enough for the bus on its own: it still needs ~4.7k to 3V3.
+    gpio_pull_up(gpio);
+    ct1780_find(dev);
+    return true;
+}
+
+bool ct1780_find(ct1780_t *dev) {
+    uint64_t roms[MAX_DEVICES];
+    int n = ow_romsearch(&dev->ow, roms, MAX_DEVICES, OW_SEARCH_ROM);
+
+    dev->found = false;
+    for (int i = 0; i < n; i++) {
+        uint8_t bytes[8];
+        for (int b = 0; b < 8; b++) {
+            bytes[b] = (uint8_t)(roms[i] >> (8 * b));
+        }
+        if (bytes[0] == CT1780_FAMILY_CODE && crc8(bytes, 7) == bytes[7]) {
+            dev->rom = roms[i];
+            dev->found = true;
+            break;
+        }
+    }
+    return dev->found;
+}
+
+// Reset the bus and address our sensor. Returns false if nothing answered.
+static bool select_device(ct1780_t *dev) {
+    if (!ow_reset(&dev->ow)) {
+        return false;
+    }
+    ow_send(&dev->ow, OW_MATCH_ROM);
+    for (int b = 0; b < 64; b += 8) {
+        ow_send(&dev->ow, (uint)(dev->rom >> b) & 0xff);
+    }
+    return true;
+}
+
+static bool all_equal(const uint8_t *data, size_t len) {
+    for (size_t i = 1; i < len; i++) {
+        if (data[i] != data[0]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out) {
+    memset(out, 0, sizeof(*out));
+    if (!dev->found && !ct1780_find(dev)) {
+        return CT1780_NO_DEVICE;
+    }
+
+    if (!select_device(dev)) {
+        dev->found = false;
+        return CT1780_NO_DEVICE;
+    }
+    ow_send(&dev->ow, CMD_CONVERT_T);
+    sleep_ms(CONVERSION_MS);
+
+    if (!select_device(dev)) {
+        dev->found = false;
+        return CT1780_NO_DEVICE;
+    }
+    ow_send(&dev->ow, CMD_READ_SCRATCHPAD);
+    uint8_t *sp = out->scratchpad;
+    for (int i = 0; i < CT1780_SCRATCHPAD_LEN; i++) {
+        sp[i] = ow_read(&dev->ow);
+    }
+
+    if (all_equal(sp, CT1780_SCRATCHPAD_LEN) || crc8(sp, 8) != sp[8]) {
+        // Possibly a different sensor now, which won't answer our ROM code:
+        // search again next time
+        dev->found = false;
+        return CT1780_BUS_ERROR;
+    }
+
+    // Arithmetic right shifts keep the sign of the 14-bit and 12-bit values
+    out->temp_c = (float)((int16_t)((sp[1] << 8) | sp[0]) >> 2) * 0.25f;
+    out->cold_junction_c = (float)((int16_t)((sp[3] << 8) | sp[2]) >> 4) * 0.0625f;
+    out->fault = sp[2] & 0x07;
+    out->dip_addr = sp[4] & 0x0F;
+
+#if CT1780_CHECK_FAULT
+    if (sp[0] & 0x01) {
+        return CT1780_PROBE_FAULT;
+    }
+#endif
+    if (out->temp_c < TEMP_MIN_C || out->temp_c > TEMP_MAX_C) {
+        return CT1780_OUT_OF_RANGE;
+    }
+    return CT1780_OK;
+}
+
+const char *ct1780_status_str(ct1780_status_t status) {
+    switch (status) {
+    case CT1780_OK:           return "ok";
+    case CT1780_NO_DEVICE:    return "no CT1780 found on the 1-Wire bus";
+    case CT1780_BUS_ERROR:    return "1-Wire bus error (bad CRC or stuck bus)";
+    case CT1780_PROBE_FAULT:  return "thermocouple fault";
+    case CT1780_OUT_OF_RANGE: return "reading out of range";
+    }
+    return "unknown";
+}
+
+const char *ct1780_fault_str(uint8_t fault) {
+    if (fault & CT1780_FAULT_OPEN) {
+        return "open circuit";
+    }
+    if (fault & CT1780_FAULT_SHORT_GND) {
+        return "short to GND";
+    }
+    if (fault & CT1780_FAULT_SHORT_VCC) {
+        return "short to VCC";
+    }
+    return "no fault bits set";
+}

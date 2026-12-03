@@ -1,0 +1,40 @@
+/**
+ * Copyright (c) 2021 Raspberry Pi (Trading) Ltd.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+// Minimal driver for an SSD1306 128x32 OLED on I2C (e.g. Adafruit PiOLED),
+// based on the pico-examples i2c/ssd1306_i2c example
+
+#ifndef HT_SSD1306_H
+#define HT_SSD1306_H
+
+#include <stdbool.h>
+#include "hardware/i2c.h"
+
+#define SSD1306_WIDTH    128
+#define SSD1306_HEIGHT   32
+#define SSD1306_I2C_ADDR 0x3C
+
+// Send the init sequence and turn the display on. The I2C instance and its
+// pins must already be set up. Returns false if the display doesn't respond.
+bool ssd1306_init(i2c_inst_t *i2c);
+
+// Clear the frame buffer
+void ssd1306_clear(void);
+
+// Draw text into the frame buffer using an 8x8 font. Available characters
+// are A-Z, 0-9, '.', '-', ':' and '^' (drawn as a degree sign): lower case is
+// drawn as upper case, anything else as a space.
+// row is the 8-pixel text row, 0 to (SSD1306_HEIGHT / 8) - 1.
+void ssd1306_draw_string(int x, int row, const char *str);
+
+// As ssd1306_draw_string, but at double size: 16x16 pixels per character,
+// covering text rows row and row + 1. At most 8 characters fit across.
+void ssd1306_draw_string_2x(int x, int row, const char *str);
+
+// Copy the frame buffer to the display. Returns false on an I2C error.
+bool ssd1306_show(void);
+
+#endif
