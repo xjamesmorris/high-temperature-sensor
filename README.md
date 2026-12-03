@@ -68,6 +68,34 @@ that off as well, so that only the BOOTSEL button can put the Pico into the
 bootloader, add `PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=0` to
 `target_compile_definitions` in `CMakeLists.txt`.
 
+## Tests
+
+The host tests build the firmware sources for your computer against a fake
+Pico SDK, so they run without a Pico. They need a C compiler and make:
+
+```sh
+make -C test
+```
+
+The fake SDK (`test/fake/`, `test/fake_sdk.c`) stands in for the hardware:
+a clock that only moves when the firmware sleeps, a console input queue, an
+SSD1306 on the I2C bus, and a bit-level 1-Wire bus simulator
+(`test/owsim.c`). Its CT1780s can be unplugged, swapped, made to miss a
+command or given corrupted reads.
+
+- `test_onewire`: the 1-Wire library's reset, byte transfers and ROM search,
+  including the local out-of-bounds fix.
+- `test_ct1780`: decoding across the whole temperature range, faults, the CRC
+  and copy checks, a stuck bus, missed conversions and sensor swaps. It is
+  built a second time with `CT1780_CHECK_FAULT=0`.
+- `test_ssd1306`: the init sequence, frame transfers and text drawing.
+- `test_main`: console commands and echo, log timing, status notices, the
+  OLED screens, and whole boots through `main()`.
+
+The tests build with UBSan. Where AddressSanitizer works, add it with
+`make -C test SANITIZE=-fsanitize=address,undefined`; it hangs at startup with
+Apple clang 17. Set `TEST_VERBOSE=1` to see each test's name as it runs.
+
 ## Serial output
 
 The console runs on USB (CDC) and on UART0 (GP0 TX / GP1 RX, 115200 8N1). At
