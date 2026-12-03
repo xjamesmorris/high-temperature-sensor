@@ -44,12 +44,17 @@ set_source_files_properties(src/main.c src/ct1780.c src/ssd1306.c
 
 target_compile_definitions(ht-sensor PRIVATE
     HT_SENSOR_VERSION="${PROJECT_VERSION}"
+    # Don't reboot into BOOTSEL when a host opens the USB serial port at 1200
+    # baud (easy to trigger by accident). picotool's reset over its vendor
+    # interface stays enabled, so "picotool load -f" still works.
+    PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=0
     )
 
 target_link_libraries(ht-sensor
     pico_stdlib
     hardware_i2c
     hardware_pio
+    hardware_watchdog
     onewire_library
     )
 

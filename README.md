@@ -8,6 +8,8 @@ It reads a DFRobot Gravity CT1780 1-Wire K-type thermocouple amplifier
 ([SEN0656](https://wiki.dfrobot.com/SEN0656)). The live temperature goes to a
 128x32 SSD1306 OLED, and `seconds,temp_c` lines go to the serial console.
 
+Author: James Morris <jmorris@namei.org>
+
 ## Hardware
 
 - Raspberry Pi Pico 2 (RP2350). The default build targets its RISC-V cores.
@@ -59,6 +61,13 @@ the file to the RP2350 drive, or run:
 
 Either way the firmware is written to flash, so it runs on every power-up.
 
+The build turns off the SDK's "reboot into BOOTSEL when the USB serial port is
+opened at 1200 baud" trigger, because a terminal or tool can hit it by accident
+and stop monitoring. picotool's own reset (the `-f` above) still works. To turn
+that off as well, so that only the BOOTSEL button can put the Pico into the
+bootloader, add `PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=0` to
+`target_compile_definitions` in `CMakeLists.txt`.
+
 ## Serial output
 
 The console runs on USB (CDC) and on UART0 (GP0 TX / GP1 RX, 115200 8N1). At
@@ -67,7 +76,7 @@ boot the firmware waits up to 3 s for a USB terminal, so the banner isn't lost.
 ```
 # ht-sensor 0.1.0: DFRobot Gravity CT1780 K-type thermocouple logger
 # 1-Wire data on GP19, OLED ok
-# sensor 3B:xx:xx:xx:xx:xx:xx:xx
+# sensor 3B:xx:xx:xx:xx:xx:xx:xx, conversion busy signal not seen yet
 # uptime 0:00:01, logging every 5 s, columns: seconds,temp_c
 # commands: 'i <secs>' sets the log interval (1-3600), '?' shows this status
 seconds,temp_c
@@ -81,8 +90,9 @@ seconds,temp_c
 - `temp_c` is the thermocouple temperature, with 0.25 °C resolution. It reads
   `nan` when there is no valid reading.
 - Every other line starts with `#`, so a captured log stays CSV once those
-  lines are dropped. Examples: the banner, command replies, and
-  `# sensor: ...` notices whenever the sensor status changes.
+  lines are dropped. Examples: the banner, command replies, `# sensor: ...`
+  notices whenever the sensor status changes, and `# sensor 3B:...` whenever
+  the readings start coming from a different sensor.
 
 To capture a run:
 
@@ -98,6 +108,9 @@ starting with `# `, so a captured log stays CSV. If a log line comes due while
 you are typing, it is printed on its own line and your unfinished command is
 shown again below it.
 
+The console handles at most one command (or 64 characters) between sensor
+readings, so a flood of input can't stop the sampling.
+
 | Command | Effect |
 |---|---|
 | `i <secs>` or `interval <secs>` | Set the log interval, 1–3600 s. It is not saved across a reboot. |
@@ -112,13 +125,25 @@ firmware retries every second. This also brings back an OLED that was plugged in
 late or reconnected. The serial console reports `# OLED ok` or
 `# OLED not responding` whenever that changes.
 
-The banner shows until 3 s after boot. After that the screen updates once a
-second:
+The init sequence is also re-sent every 60 s. An SSD1306 that resets on its
+own, e.g. after a brief power dip, still accepts writes but shows nothing, so
+this brings it back.
 
-- **Top two rows:** the temperature at double size, or a status in its place:
-  `NO PROBE` (no CT1780 answering), `BUS ERR` (CRC error or stuck bus),
-  `TC FAULT` (the converter flagged a thermocouple fault), or `RANGE`.
-- **Bottom row:** uptime (`H:MM:SS`) and the log interval.
+The banner shows until 3 s after boot. After that the screen shows just the
+temperature, at double size, updated once a second. When there's no valid
+reading, a status takes its place:
+
+- `NO PROBE`: no CT1780 is answering.
+- `BUS ERR`: a bad or inconsistent read, a stuck bus, or a missed command.
+- `TC FAULT`: the converter flagged a thermocouple fault.
+- `RANGE`: the reading is out of range.
+
+## Watchdog
+
+The hardware watchdog is fed after every reading. If the sampling loop stops
+for 5 s, the Pico reboots, so the OLED can't sit on a stale temperature. The
+banner after such a reboot includes
+`# the last restart was the watchdog: the sampling loop had stalled`.
 
 ## Build-time options
 
@@ -132,6 +157,8 @@ in `CMakeLists.txt`:
 | `BANNER_MS` | 3000 | How long the OLED banner stays up after boot. |
 | `OLED_I2C_BAUD` | 100000 | OLED I2C clock. |
 | `OLED_POWERUP_MS` | 500 | Time after boot before the OLED is set up. |
+| `OLED_REINIT_S` | 60 | How often the OLED init sequence is re-sent. |
+| `WATCHDOG_MS` | 5000 | Watchdog timeout (up to 16777 on the RP2350). |
 | `CT1780_CHECK_FAULT` | 1 | Treat the scratchpad fault flag as a probe fault. |
 
 ## CT1780 notes
@@ -152,6 +179,19 @@ real CT1780**. To check them, unplug the thermocouple: if the display shows
 `TC FAULT`, the fault flag works. If it keeps showing a temperature instead,
 build with `CT1780_CHECK_FAULT=0`. `?` prints the raw scratchpad for looking
 into this.
+
+On top of the vendor library's checks, the driver:
+
+- Reads the scratchpad twice and rejects the reading unless the two copies
+  match. An 8-bit CRC lets about 1 in 256 corrupted reads through; noise is
+  very unlikely to corrupt both copies the same way.
+- Reads the bus straight after Convert T. A MAX31850-style device holds it low
+  while converting. Once a sensor has been seen to do that, a Convert T with
+  no busy response is a missed command, so the old reading isn't reported as
+  new. `?` shows whether the busy signal has been seen. If it is never seen,
+  the CT1780 doesn't signal busy and this check stays off.
+- Searches up to 16 1-Wire devices for a CT1780, so other sensors on the same
+  bus don't hide it.
 
 ## License
 

@@ -1,11 +1,11 @@
-// Copyright (C) 2026 James Morris
+// Copyright (C) 2026 James Morris <jmorris@namei.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // ht-sensor: high-temperature probe display and serial logger for a
 // DFRobot Gravity CT1780 K-type thermocouple board on a Raspberry Pi Pico 2.
 //
-// Shows a startup banner, then the live temperature on an SSD1306 128x32
-// OLED, and logs "seconds,temp_c" lines to the USB and UART serial consoles.
+// Shows a startup banner, then just the live temperature on an SSD1306
+// 128x32 OLED, and logs "seconds,temp_c" lines to the USB and UART serial consoles.
 // The sensor is read once a second; log lines go out every LOG_INTERVAL_S
 // seconds, changeable at runtime with the "i <secs>" serial command.
 
@@ -16,6 +16,7 @@
 #include "pico/stdlib.h"
 #include "pico/binary_info.h"
 #include "hardware/i2c.h"
+#include "hardware/watchdog.h"
 #include "ct1780.h"
 #include "ssd1306.h"
 
@@ -55,18 +56,38 @@
 #define OLED_POWERUP_MS 500
 #endif
 
+// The OLED is sent its init sequence again this often, in case it reset on
+// its own: it would still accept writes but show nothing
+#ifndef OLED_REINIT_S
+#define OLED_REINIT_S 60
+#endif
+
+// The hardware watchdog reboots the Pico if the sampling loop stops for this
+// long, so the OLED can't sit on a stale temperature
+#ifndef WATCHDOG_MS
+#define WATCHDOG_MS 5000
+#endif
+
+// Most console characters handled per poll (and at most one command), so a
+// flood of input can't keep the sampling loop from running
+#define CONSOLE_MAX_CHARS_PER_POLL 64
+
 bi_decl(bi_1pin_with_name(OW_GPIO, "CT1780 1-Wire data"));
 #if defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
 bi_decl(bi_2pins_with_func(PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C));
 #endif
 
 static ct1780_t sensor;
+static uint64_t announced_rom;          // sensor ROM last printed on the console
 static bool oled_ok;
+static uint32_t next_oled_init_s;       // periodic OLED re-init due at this second
+static bool watchdog_reset;             // the last reboot was the watchdog firing
 
 static bool sampled;                    // at least one read has been attempted
 static ct1780_status_t last_status = CT1780_OK;
 static bool have_reading;               // last_reading holds a CRC-valid read
 static ct1780_reading_t last_reading;
+static ct1780_status_t last_reading_status;
 
 static uint32_t log_interval_s = LOG_INTERVAL_S;
 static uint32_t next_log_s;             // log on the first tick at or after this
@@ -145,14 +166,13 @@ static void oled_banner(void) {
     oled_ok = ssd1306_show();
 }
 
-// Big temperature (or error) on rows 0-1, uptime and log interval on row 3
-static void oled_live(ct1780_status_t status, const ct1780_reading_t *r, uint32_t t) {
+// Just the temperature, double size in the middle of the screen, or a short
+// status in its place when there's no valid reading
+static void oled_live(ct1780_status_t status, const ct1780_reading_t *r) {
     if (!oled_ok) {
         return;
     }
     char buf[24];
-    ssd1306_clear();
-
     switch (status) {
     case CT1780_OK:
         // 1 decimal so that 4-digit temperatures still fit in 8 characters
@@ -163,17 +183,8 @@ static void oled_live(ct1780_status_t status, const ct1780_reading_t *r, uint32_
     case CT1780_PROBE_FAULT:  strcpy(buf, "TC FAULT"); break;
     case CT1780_OUT_OF_RANGE: strcpy(buf, "RANGE"); break;
     }
-    oled_center_2x(0, buf);
-
-    char uptime[16];
-    format_hms(uptime, sizeof(uptime), t);
-    ssd1306_draw_string(0, 3, uptime);
-    snprintf(buf, sizeof(buf), "LOG %luS", (unsigned long)log_interval_s);
-    if (strlen(uptime) + 1 + strlen(buf) > SSD1306_WIDTH / 8) {
-        snprintf(buf, sizeof(buf), "%luS", (unsigned long)log_interval_s);
-    }
-    ssd1306_draw_string(SSD1306_WIDTH - 8 * (int)strlen(buf), 3, buf);
-
+    ssd1306_clear();
+    oled_center_2x(1, buf);
     oled_ok = ssd1306_show();
 }
 
@@ -210,12 +221,16 @@ static void print_status(void) {
 
     printf("# ht-sensor %s: DFRobot Gravity CT1780 K-type thermocouple logger\n",
            HT_SENSOR_VERSION);
+    if (watchdog_reset) {
+        printf("# the last restart was the watchdog: the sampling loop had stalled\n");
+    }
     printf("# 1-Wire data on GP%d, OLED %s\n", OW_GPIO,
            oled_ok ? "ok" : "not responding at I2C address 0x3c");
     if (sensor.found) {
         printf("# sensor ");
         print_rom(sensor.rom);
-        printf("\n");
+        printf(", conversion busy signal %s\n", sensor.busy_seen ? "seen" : "not seen yet");
+        announced_rom = sensor.rom;
     } else {
         printf("# sensor not found: check the wiring and the pull-up on D (see README)\n");
     }
@@ -224,8 +239,8 @@ static void print_status(void) {
     }
     if (have_reading) {
         const ct1780_reading_t *r = &last_reading;
-        printf("# last reading %.2f C, cold junction %.2f C, fault bits 0x%X, DIP address %u, scratchpad",
-               (double)r->temp_c, (double)r->cold_junction_c, r->fault, r->dip_addr);
+        printf("# last reading (%s): %.2f C, cold junction %.2f C, fault bits 0x%X, DIP address %u, scratchpad",
+               ct1780_status_str(last_reading_status), (double)r->temp_c, (double)r->cold_junction_c, r->fault, r->dip_addr);
         for (int i = 0; i < CT1780_SCRATCHPAD_LEN; i++) {
             printf(" %02X", r->scratchpad[i]);
         }
@@ -275,11 +290,15 @@ static void handle_command(char *line) {
 }
 
 // Collect characters from USB/UART without blocking, echo them, and run a
-// command for each line
+// command at the end of a line. Handles at most one command and
+// CONSOLE_MAX_CHARS_PER_POLL characters per call; the rest wait for the next.
 static void poll_serial(void) {
     bool any = false;
-    int c;
-    while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+    for (int n = 0; n < CONSOLE_MAX_CHARS_PER_POLL; n++) {
+        int c = getchar_timeout_us(0);
+        if (c == PICO_ERROR_TIMEOUT) {
+            break;
+        }
         any = true;
         if (c == '\r' || c == '\n') {
             if (echo_open) {
@@ -289,6 +308,7 @@ static void poll_serial(void) {
             cmd_line[cmd_len] = '\0';
             cmd_len = 0;
             handle_command(cmd_line);
+            break;
         } else if (c == '\b' || c == 0x7f) {
             if (cmd_len > 0) {
                 cmd_len--;
@@ -319,7 +339,8 @@ static void wait_until_ms(uint64_t when_ms) {
 // ---- main loop ----
 
 // Read the sensor once (~750 ms, with the console still running), log if
-// due, update the OLED. t is the whole second since boot of this tick.
+// due, update the OLED, feed the watchdog. t is the whole second since boot
+// of this tick.
 static void tick(uint32_t t) {
     // Decided now: an "i" command typed during the wait below must not drop
     // this tick's line
@@ -336,7 +357,17 @@ static void tick(uint32_t t) {
 
     if (status == CT1780_OK || status == CT1780_PROBE_FAULT || status == CT1780_OUT_OF_RANGE) {
         last_reading = r;
+        last_reading_status = status;
         have_reading = true;
+    }
+    // Say which sensor the readings come from whenever that changes, e.g. a
+    // probe swapped, or another CT1780 picked after a bus error
+    if (sensor.found && sensor.rom != announced_rom) {
+        echo_break();
+        printf("# sensor ");
+        print_rom(sensor.rom);
+        printf("\n");
+        announced_rom = sensor.rom;
     }
     if (status != last_status) {
         echo_break();
@@ -359,22 +390,26 @@ static void tick(uint32_t t) {
         next_log_s = next_log_after(t);
     }
 
-    // Retry an OLED that missed its init or was plugged in late, and report
-    // when it comes or goes
+    // Re-send the OLED its init sequence if it isn't answering (it missed it
+    // at power-up, or was plugged in late), and every OLED_REINIT_S in case it
+    // reset on its own. Report when it comes or goes.
     bool oled_was_ok = oled_ok;
-    if (!oled_ok) {
+    if (!oled_ok || t >= next_oled_init_s) {
         oled_ok = oled_try_init();
+        next_oled_init_s = t + OLED_REINIT_S;
     }
-    oled_live(status, &r, t);
+    oled_live(status, &r);
     if (oled_ok != oled_was_ok) {
         echo_break();
         printf("# OLED %s\n", oled_ok ? "ok" : "not responding at I2C address 0x3c");
     }
 
     echo_restore();
+    watchdog_update();
 }
 
 int main(void) {
+    watchdog_reset = watchdog_enable_caused_reboot();
     oled_bus_init();
     bool ow_ok = ct1780_init(&sensor, pio0, OW_GPIO);
 
@@ -392,6 +427,11 @@ int main(void) {
     printf("seconds,temp_c\n");
 
     wait_until_ms(BANNER_MS);
+
+    // From here on a stalled sampling loop reboots the Pico (but not while
+    // halted in a debugger)
+    watchdog_enable(WATCHDOG_MS, true);
+    next_oled_init_s = seconds_since_boot() + OLED_REINIT_S;
 
     // Sample once a second on whole seconds since boot; log lines land on
     // multiples of the interval (5, 10, 15, ... by default)

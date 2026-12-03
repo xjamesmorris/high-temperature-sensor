@@ -1,4 +1,4 @@
-// Copyright (C) 2026 James Morris
+// Copyright (C) 2026 James Morris <jmorris@namei.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Driver for the CT1780 1-Wire K-type thermocouple converter, as used on the
@@ -16,6 +16,14 @@
 // bit 0, byte 2 [2:0]) and cold-junction temperature (bytes 2-3, 12 bits in
 // [15:4], 0.0625 C per bit) are decoded too. They are UNVERIFIED on the
 // CT1780; build with -DCT1780_CHECK_FAULT=0 to ignore the fault flag.
+//
+// Integrity checks beyond the vendor library's CRC and stuck-bus tests:
+//   - the scratchpad is read twice, and the two copies must match, so a
+//     corrupted read that happens to pass the 8-bit CRC is still rejected
+//   - straight after Convert T the driver reads the bus: a MAX31850-style
+//     device holds it low while converting. Once the sensor has been seen to
+//     do that, a Convert T with no busy response counts as a bus error, so a
+//     missed command can't pass off the previous reading as a new one.
 
 #ifndef HT_CT1780_H
 #define HT_CT1780_H
@@ -36,7 +44,7 @@
 typedef enum {
     CT1780_OK,
     CT1780_NO_DEVICE,       // nothing answered on the bus, or no CT1780 found
-    CT1780_BUS_ERROR,       // bad CRC, or all bytes the same (bus stuck)
+    CT1780_BUS_ERROR,       // bad CRC, stuck bus, copies differ, or no conversion
     CT1780_PROBE_FAULT,     // the converter flagged a thermocouple fault
     CT1780_OUT_OF_RANGE,    // temperature outside -270..1768 C
 } ct1780_status_t;
@@ -45,6 +53,7 @@ typedef struct {
     OW ow;
     bool found;     // rom holds the address of a CT1780 on the bus
     uint64_t rom;   // 64-bit ROM code, family code in the low byte
+    bool busy_seen; // this sensor has signalled busy during a conversion
 } ct1780_t;
 
 typedef struct {
