@@ -11,9 +11,6 @@
 #define CMD_CONVERT_T       0x44
 #define CMD_READ_SCRATCHPAD 0xBE
 
-// The vendor library waits this long for a conversion
-#define CONVERSION_MS 750
-
 // Valid range used by the vendor library
 #define TEMP_MIN_C (-270.0f)
 #define TEMP_MAX_C 1768.0f
@@ -94,20 +91,31 @@ static bool all_equal(const uint8_t *data, size_t len) {
     return true;
 }
 
-ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out) {
-    memset(out, 0, sizeof(*out));
+ct1780_status_t ct1780_start(ct1780_t *dev) {
     if (!dev->found && !ct1780_find(dev)) {
         return CT1780_NO_DEVICE;
     }
-
     if (!select_device(dev)) {
         dev->found = false;
         return CT1780_NO_DEVICE;
     }
     ow_send(&dev->ow, CMD_CONVERT_T);
-    sleep_ms(CONVERSION_MS);
+    return CT1780_OK;
+}
 
-    if (!select_device(dev)) {
+ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out) {
+    ct1780_status_t status = ct1780_start(dev);
+    if (status != CT1780_OK) {
+        memset(out, 0, sizeof(*out));
+        return status;
+    }
+    sleep_ms(CT1780_CONVERSION_MS);
+    return ct1780_fetch(dev, out);
+}
+
+ct1780_status_t ct1780_fetch(ct1780_t *dev, ct1780_reading_t *out) {
+    memset(out, 0, sizeof(*out));
+    if (!dev->found || !select_device(dev)) {
         dev->found = false;
         return CT1780_NO_DEVICE;
     }

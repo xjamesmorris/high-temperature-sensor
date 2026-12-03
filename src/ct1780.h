@@ -60,10 +60,23 @@ bool ct1780_init(ct1780_t *dev, PIO pio, uint gpio);
 // Search the bus and remember the first CT1780 found. Returns dev->found.
 bool ct1780_find(ct1780_t *dev);
 
-// Take one reading. Blocks for about 750 ms while the sensor converts.
-// If no sensor is known it searches the bus first, and after a bus error it
-// searches again on the next call, so a sensor can be unplugged and swapped.
+// How long a conversion takes (the vendor library's wait)
+#define CT1780_CONVERSION_MS 750
+
+// A reading is taken in two steps so the caller can do other work while the
+// sensor converts: ct1780_start(), wait CT1780_CONVERSION_MS, ct1780_fetch().
+// If no sensor is known, ct1780_start() searches the bus first, and after a
+// bus error the next start searches again, so a sensor can be unplugged and
+// swapped.
+
+// Start a conversion. Returns CT1780_OK if one was started.
+ct1780_status_t ct1780_start(ct1780_t *dev);
+
+// Read and decode the result of the conversion started by ct1780_start().
 // out is filled in as far as the reading got.
+ct1780_status_t ct1780_fetch(ct1780_t *dev, ct1780_reading_t *out);
+
+// ct1780_start(), wait, ct1780_fetch(): blocks for about 750 ms
 ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out);
 
 // Short description of a status, e.g. "ok"

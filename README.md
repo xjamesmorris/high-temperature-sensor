@@ -57,6 +57,8 @@ the file to the RP2350 drive, or run:
 ~/.pico-sdk/picotool/2.3.1/picotool/picotool load -fx build/ht-sensor.uf2
 ```
 
+Either way the firmware is written to flash, so it runs on every power-up.
+
 ## Serial output
 
 The console runs on USB (CDC) and on UART0 (GP0 TX / GP1 RX, 115200 8N1). At
@@ -91,7 +93,10 @@ grep -v '^#' run.log > run.csv
 
 ### Commands
 
-Type a command and press Enter. Commands aren't echoed back.
+Type a command and press Enter. What you type is echoed back on a line
+starting with `# `, so a captured log stays CSV. If a log line comes due while
+you are typing, it is printed on its own line and your unfinished command is
+shown again below it.
 
 | Command | Effect |
 |---|---|
@@ -101,7 +106,14 @@ Type a command and press Enter. Commands aren't echoed back.
 
 ## OLED
 
-The banner shows for 3 s. After that the screen updates once a second:
+The OLED is set up 0.5 s after power-on: an SSD1306 sent its init sequence
+right away misses it on a cold start. If the display doesn't answer, the
+firmware retries every second. This also brings back an OLED that was plugged in
+late or reconnected. The serial console reports `# OLED ok` or
+`# OLED not responding` whenever that changes.
+
+The banner shows until 3 s after boot. After that the screen updates once a
+second:
 
 - **Top two rows:** the temperature at double size, or a status in its place:
   `NO PROBE` (no CT1780 answering), `BUS ERR` (CRC error or stuck bus),
@@ -119,6 +131,7 @@ in `CMakeLists.txt`:
 | `OW_GPIO` | 19 | GPIO for the 1-Wire data line. |
 | `BANNER_MS` | 3000 | How long the OLED banner stays up after boot. |
 | `OLED_I2C_BAUD` | 100000 | OLED I2C clock. |
+| `OLED_POWERUP_MS` | 500 | Time after boot before the OLED is set up. |
 | `CT1780_CHECK_FAULT` | 1 | Treat the scratchpad fault flag as a probe fault. |
 
 ## CT1780 notes

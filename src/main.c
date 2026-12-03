@@ -46,6 +46,12 @@
 #define OLED_I2C_BAUD 100000
 #endif
 
+// The SSD1306 misses its init sequence if it's sent right after power-on, so
+// the OLED isn't set up until this long after boot
+#ifndef OLED_POWERUP_MS
+#define OLED_POWERUP_MS 500
+#endif
+
 bi_decl(bi_1pin_with_name(OW_GPIO, "CT1780 1-Wire data"));
 #if defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
 bi_decl(bi_2pins_with_func(PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C));
@@ -61,6 +67,12 @@ static ct1780_reading_t last_reading;
 
 static uint32_t log_interval_s = LOG_INTERVAL_S;
 static uint32_t next_log_s;             // log on the first tick at or after this
+
+// The console command being typed. It's echoed on a line starting "# ", so a
+// captured log stays CSV.
+static char cmd_line[32];
+static size_t cmd_len;
+static bool echo_open;                  // an echo line is out without its newline
 
 static uint64_t ms_since_boot(void) {
     return time_us_64() / 1000;
@@ -82,15 +94,26 @@ static void format_hms(char *buf, size_t len, uint32_t t) {
 
 // ---- OLED ----
 
-// Set up the OLED on the default I2C pins (GP4 = SDA, GP5 = SCL on Pico 2).
-// Returns false if the display didn't respond.
-static bool oled_init(void) {
 #if defined(i2c_default) && defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
+#define HAVE_OLED_I2C 1
+#else
+#define HAVE_OLED_I2C 0
+#endif
+
+// Set up I2C for the OLED on the default pins (GP4 = SDA, GP5 = SCL on Pico 2)
+static void oled_bus_init(void) {
+#if HAVE_OLED_I2C
     i2c_init(i2c_default, OLED_I2C_BAUD);
     gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_I2C);
     gpio_set_function(PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C);
     gpio_pull_up(PICO_DEFAULT_I2C_SDA_PIN);
     gpio_pull_up(PICO_DEFAULT_I2C_SCL_PIN);
+#endif
+}
+
+// Send the display its init sequence. Returns false if it didn't respond.
+static bool oled_try_init(void) {
+#if HAVE_OLED_I2C
     return ssd1306_init(i2c_default);
 #else
     return false;
@@ -116,7 +139,7 @@ static void oled_banner(void) {
     oled_center(2, sensor.found ? "PROBE OK" : "NO PROBE");
     snprintf(buf, sizeof(buf), "LOG %luS", (unsigned long)log_interval_s);
     oled_center(3, buf);
-    ssd1306_show();
+    oled_ok = ssd1306_show();
 }
 
 // Big temperature (or error) on rows 0-1, uptime and log interval on row 3
@@ -148,10 +171,28 @@ static void oled_live(ct1780_status_t status, const ct1780_reading_t *r, uint32_
     }
     ssd1306_draw_string(SSD1306_WIDTH - 8 * (int)strlen(buf), 3, buf);
 
-    ssd1306_show();
+    oled_ok = ssd1306_show();
 }
 
 // ---- serial ----
+
+// Before printing a line nobody typed a command for: end the half-typed
+// command's echo line. It stays behind as a "# ..." comment line.
+static void echo_break(void) {
+    if (echo_open) {
+        putchar('\n');
+        echo_open = false;
+    }
+}
+
+// After that output: show the half-typed command again
+static void echo_restore(void) {
+    if (cmd_len > 0 && !echo_open) {
+        printf("# %.*s", (int)cmd_len, cmd_line);
+        echo_open = true;
+    }
+    stdio_flush();
+}
 
 static void print_rom(uint64_t rom) {
     for (int b = 0; b < 8; b++) {
@@ -230,39 +271,72 @@ static void handle_command(char *line) {
     }
 }
 
-// Collect characters from USB/UART without blocking; run a command per line
+// Collect characters from USB/UART without blocking, echo them, and run a
+// command for each line
 static void poll_serial(void) {
-    static char line[32];
-    static size_t len;
+    bool any = false;
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+        any = true;
         if (c == '\r' || c == '\n') {
-            line[len] = '\0';
-            len = 0;
-            handle_command(line);
-        } else if (c == '\b' || c == 0x7f) {
-            if (len > 0) {
-                len--;
+            if (echo_open) {
+                putchar('\n');
+                echo_open = false;
             }
-        } else if (isprint(c) && len < sizeof(line) - 1) {
-            line[len++] = (char)c;
+            cmd_line[cmd_len] = '\0';
+            cmd_len = 0;
+            handle_command(cmd_line);
+        } else if (c == '\b' || c == 0x7f) {
+            if (cmd_len > 0) {
+                cmd_len--;
+                printf("\b \b");
+            }
+        } else if (isprint(c) && cmd_len < sizeof(cmd_line) - 1) {
+            if (!echo_open) {
+                printf("# ");
+                echo_open = true;
+            }
+            cmd_line[cmd_len++] = (char)c;
+            putchar(c);
         }
+    }
+    if (any) {
+        stdio_flush();
+    }
+}
+
+// Keep the console going until when_ms (milliseconds since boot)
+static void wait_until_ms(uint64_t when_ms) {
+    while (ms_since_boot() < when_ms) {
+        poll_serial();
+        sleep_ms(5);
     }
 }
 
 // ---- main loop ----
 
-// Read the sensor once (blocks ~750 ms), log if due, update the OLED.
-// t is the whole second since boot that this tick belongs to.
+// Read the sensor once (~750 ms, with the console still running), log if
+// due, update the OLED. t is the whole second since boot of this tick.
 static void tick(uint32_t t) {
+    // Decided now: an "i" command typed during the wait below must not drop
+    // this tick's line
+    bool log_due = t >= next_log_s;
+
     ct1780_reading_t r;
-    ct1780_status_t status = ct1780_read(&sensor, &r);
+    ct1780_status_t status = ct1780_start(&sensor);
+    if (status == CT1780_OK) {
+        wait_until_ms(ms_since_boot() + CT1780_CONVERSION_MS);
+        status = ct1780_fetch(&sensor, &r);
+    } else {
+        memset(&r, 0, sizeof(r));
+    }
 
     if (status == CT1780_OK || status == CT1780_PROBE_FAULT || status == CT1780_OUT_OF_RANGE) {
         last_reading = r;
         have_reading = true;
     }
     if (status != last_status) {
+        echo_break();
         if (status == CT1780_PROBE_FAULT) {
             printf("# sensor: %s (%s)\n", ct1780_status_str(status), ct1780_fault_str(r.fault));
         } else {
@@ -272,7 +346,8 @@ static void tick(uint32_t t) {
     sampled = true;
     last_status = status;
 
-    if (t >= next_log_s) {
+    if (log_due) {
+        echo_break();
         if (status == CT1780_OK) {
             printf("%lu,%.2f\n", (unsigned long)t, (double)r.temp_c);
         } else {
@@ -281,13 +356,29 @@ static void tick(uint32_t t) {
         next_log_s = next_log_after(t);
     }
 
+    // Retry an OLED that missed its init or was plugged in late, and report
+    // when it comes or goes
+    bool oled_was_ok = oled_ok;
+    if (!oled_ok) {
+        oled_ok = oled_try_init();
+    }
     oled_live(status, &r, t);
+    if (oled_ok != oled_was_ok) {
+        echo_break();
+        printf("# OLED %s\n", oled_ok ? "ok" : "not responding at I2C address 0x3c");
+    }
+
+    echo_restore();
 }
 
 int main(void) {
-    // Banner on the OLED first: stdio_init_all() can wait up to 3 s for USB
-    oled_ok = oled_init();
+    oled_bus_init();
     bool ow_ok = ct1780_init(&sensor, pio0, OW_GPIO);
+
+    // Give the OLED time to power up, then show the banner before
+    // stdio_init_all(), which can wait up to 3 s for a USB host
+    sleep_until(from_us_since_boot((uint64_t)OLED_POWERUP_MS * 1000));
+    oled_ok = oled_try_init();
     oled_banner();
 
     stdio_init_all();
@@ -297,23 +388,15 @@ int main(void) {
     print_status();
     printf("seconds,temp_c\n");
 
-    while (ms_since_boot() < BANNER_MS) {
-        poll_serial();
-        sleep_ms(10);
-    }
+    wait_until_ms(BANNER_MS);
 
     // Sample once a second on whole seconds since boot; log lines land on
     // multiples of the interval (5, 10, 15, ... by default)
     next_log_s = next_log_after(seconds_since_boot());
-    uint64_t next_tick_ms = 0;
+    uint64_t next_tick_ms = ms_since_boot();
     while (true) {
-        poll_serial();
-        uint64_t now_ms = ms_since_boot();
-        if (now_ms < next_tick_ms) {
-            sleep_ms(10);
-            continue;
-        }
-        uint32_t t = (uint32_t)(now_ms / 1000);
+        wait_until_ms(next_tick_ms);
+        uint32_t t = (uint32_t)(ms_since_boot() / 1000);
         next_tick_ms = (uint64_t)(t + 1) * 1000;
         tick(t);
     }
