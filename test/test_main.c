@@ -302,7 +302,7 @@ static void test_help_command(void) {
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         const char *out = run_command(names[i]);
         CHECK_CONTAINS(out, "# ht-sensor dev: DFRobot Gravity CT1780 K-type thermocouple logger\n");
-        CHECK_CONTAINS(out, "# sensor not found: check the wiring and the pull-up on D (see README)\n");
+        CHECK_CONTAINS(out, "# sensor not found: check the wiring (see README)\n");
         CHECK_CONTAINS(out, "# commands: 'i <secs>' sets the log interval (1-3600), '?' shows this status\n");
         check_comment_lines(out);
     }
@@ -429,7 +429,7 @@ static void test_boot_and_log(void) {
 static void test_boot_without_sensor(void) {
     const char *out;
     CHECK_INT(run_firmware(8, &out), 1);
-    CHECK_CONTAINS(out, "# sensor not found: check the wiring and the pull-up on D (see README)\n");
+    CHECK_CONTAINS(out, "# sensor not found: check the wiring (see README)\n");
     CHECK_INT(count(out, "# sensor: no CT1780 found on the 1-Wire bus\n"), 1);
     CHECK_CONTAINS(out, "\n5,nan\n10,nan\n");
     CHECK(live_screen_shows("NO PROBE"));

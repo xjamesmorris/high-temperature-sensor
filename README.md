@@ -23,14 +23,17 @@ Author: James Morris <jmorris@namei.org>
 
 ### Wiring
 
-![Wiring diagram: the Pico 2's 3V3(OUT) pin 36 feeds both the CT1780's + and the OLED's VCC. CT1780 − goes to GND pin 28 and D to GP19 (pin 25), with an optional 4.7 kΩ pull-up from D to 3V3. The OLED's GND goes to pin 8, SDA to GP4 (pin 6) and SCL to GP5 (pin 7).](docs/wiring.svg)
+![Wiring diagram: the Pico 2's 3V3(OUT) pin 36 feeds both the CT1780's + and the OLED's VCC. CT1780 − goes to GND pin 38 and D to GP19 (pin 25). The OLED's GND goes to pin 8, SDA to GP4 (pin 6) and SCL to GP5 (pin 7).](docs/wiring.svg)
 
 | Gravity CT1780 | Pico 2 |
 |---|---|
-| `+` (VCC) | 3V3(OUT), pin 36. Use 3.3 V, not VBUS, so the data line stays at 3.3 V logic. |
-| `-` (GND) | GND, e.g. pin 23 or 28 |
-| `D` (1-Wire data) | GP19, pin 25 |
+| `-` (GND, black wire) | GND, e.g. pin 38 |
+| `+` (VCC, red wire) | 3V3(OUT), pin 36. Use 3.3 V, not VBUS: the board's pull-up ties `D` to `+`, so 5 V there would put 5 V on GP19. |
+| `D` (1-Wire data, white wire) | GP19, pin 25 |
 | thermocouple | red lead → `+RED`, blue lead → `BLUE-` |
+
+The Gravity connector's pins run `-`, `+`, `D`, and the wire colours are those of
+the cable that comes with the board.
 
 | OLED | Pico 2 |
 |---|---|
@@ -41,10 +44,10 @@ Author: James Morris <jmorris@namei.org>
 OLED modules put these pins in different orders, so wire by the labels. The
 Elegoo 0.96" module's header reads `GND VCC SCL SDA`.
 
-**1-Wire pull-up:** the bus needs about 4.7 kΩ from `D` to 3V3. DFRobot
-doesn't document whether the Gravity board has one fitted. If the sensor is
-never found, add the resistor. The Pico's internal pull-up (~50 kΩ) is enabled,
-but it is too weak on its own.
+**1-Wire pull-up:** the Gravity board has its own, so don't add one. It is R2,
+next to the connector: 1 kΩ (marked `01B`) from `D` to `+`. DFRobot doesn't
+document it. The firmware also enables the Pico's weak internal pull-up
+(~50 kΩ), which does no harm.
 
 If readings fall when the probe is heated, the thermocouple leads are reversed.
 

@@ -249,7 +249,7 @@ static void print_status(void) {
         printf(", conversion busy signal %s\n", sensor.busy_seen ? "seen" : "not seen yet");
         announced_rom = sensor.rom;
     } else {
-        printf("# sensor not found: check the wiring and the pull-up on D (see README)\n");
+        printf("# sensor not found: check the wiring (see README)\n");
     }
     if (sampled && last_status != CT1780_OK) {
         printf("# sensor status: %s\n", ct1780_status_str(last_status));

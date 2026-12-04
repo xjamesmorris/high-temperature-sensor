@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="796" viewBox="0 0 1180 796" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">ht-sensor wiring</title>
-<desc id="desc">Raspberry Pi Pico 2 wired to a DFRobot Gravity CT1780 thermocouple amplifier (+ to 3V3(OUT) pin 36, minus to GND pin 28, D to GP19 pin 25, optional 4.7 kilohm pull-up from D to 3V3) and an optional SSD1306 128x32 or 128x64 I2C OLED (VCC to 3V3(OUT) pin 36, GND to pin 8, SDA to GP4 pin 6, SCL to GP5 pin 7).</desc>
+<desc id="desc">Raspberry Pi Pico 2 wired to a DFRobot Gravity CT1780 thermocouple amplifier (minus to GND pin 38, + to 3V3(OUT) pin 36, D to GP19 pin 25; the board has its own pull-up on D) and an optional SSD1306 128x32 or 128x64 I2C OLED (VCC to 3V3(OUT) pin 36, GND to pin 8, SDA to GP4 pin 6, SCL to GP5 pin 7).</desc>
 <rect x="0.5" y="0.5" width="1179" height="795" rx="14" fill="#ffffff" stroke="#d0d7de"/>
 <text x="28.0" y="42.0" font-size="22" fill="#1b1f24" font-weight="bold" text-anchor="start" >ht-sensor wiring</text>
 <text x="28.0" y="64.0" font-size="12.5" fill="#57606a" font-weight="normal" text-anchor="start" >Raspberry Pi Pico 2, top view, USB on the left. Pins as the firmware uses them.</text>
@@ -30,9 +30,9 @@
 <circle cx="852" cy="162" r="9" fill="#ced4da" stroke="#868e96" stroke-width="1.5"/>
 <path d="M846 168 L858 156" stroke="#6c757d" stroke-width="2"/>
 <rect x="565.0" y="188" width="16" height="12" rx="2" fill="#d4af37" stroke="#a8862a"/>
-<text x="573.0" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >+</text>
+<text x="573.0" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >−</text>
 <rect x="640.8" y="188" width="16" height="12" rx="2" fill="#d4af37" stroke="#a8862a"/>
-<text x="648.8" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >−</text>
+<text x="648.8" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >+</text>
 <rect x="717.0" y="188" width="16" height="12" rx="2" fill="#d4af37" stroke="#a8862a"/>
 <text x="725.0" y="182.0" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle" >D</text>
 <rect x="370" y="600" width="250" height="100" rx="6" fill="#1f2933" stroke="#0b1015" stroke-width="1.5"/>
@@ -165,7 +165,7 @@
 <rect x="642.3" y="309.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
 <circle cx="648.8" cy="316" r="2.8" fill="#2a2a2a"/>
 <text x="648.8" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >28</text>
-<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="end" transform="translate(651.8 338) rotate(-90)">GND</text>
+<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(651.8 338) rotate(-90)">GND</text>
 <circle cx="623.4" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
 <circle cx="623.4" cy="316" r="2.8" fill="#2a2a2a"/>
 <text x="623.4" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >29</text>
@@ -205,7 +205,7 @@
 <rect x="388.3" y="309.5" width="13" height="13" rx="1.5" fill="#d4af37" stroke="#a8862a"/>
 <circle cx="394.8" cy="316" r="2.8" fill="#2a2a2a"/>
 <text x="394.8" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >38</text>
-<text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(397.8 338) rotate(-90)">GND</text>
+<text x="0" y="0" font-size="8.5" fill="#ffffff" font-weight="bold" text-anchor="end" transform="translate(397.8 338) rotate(-90)">GND</text>
 <circle cx="369.4" cy="316" r="6.5" fill="#d4af37" stroke="#a8862a"/>
 <circle cx="369.4" cy="316" r="2.8" fill="#2a2a2a"/>
 <text x="369.4" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >39</text>
@@ -215,83 +215,71 @@
 <text x="344.0" y="333.0" font-size="7.5" fill="#cfe9d9" font-weight="normal" text-anchor="middle" >40</text>
 <text x="0" y="0" font-size="8.5" fill="#bfe3cc" font-weight="normal" text-anchor="end" transform="translate(347.0 338) rotate(-90)">VBUS</text>
 <circle cx="445.6" cy="316" r="9.5" fill="none" stroke="#e03131" stroke-width="2.5"/>
-<circle cx="648.8" cy="316" r="9.5" fill="none" stroke="#212529" stroke-width="2.5"/>
-<circle cx="725.0" cy="316" r="9.5" fill="none" stroke="#2f9e44" stroke-width="2.5"/>
+<circle cx="394.8" cy="316" r="9.5" fill="none" stroke="#212529" stroke-width="2.5"/>
+<circle cx="725.0" cy="316" r="9.5" fill="none" stroke="#868e96" stroke-width="4.5"/>
+<circle cx="725.0" cy="316" r="9.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>
 <circle cx="471.0" cy="494" r="9.5" fill="none" stroke="#1c7ed6" stroke-width="2.5"/>
 <circle cx="496.4" cy="494" r="9.5" fill="none" stroke="#f59f00" stroke-width="2.5"/>
 <circle cx="521.8" cy="494" r="9.5" fill="none" stroke="#212529" stroke-width="2.5"/>
-<path d="M445.6 316 V250 H573 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M445.6 285 H270 V570 H400 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M648.8 316 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394.8 316 V245 H573 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 316 V265 H648.8 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M725.0 316 V196" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M471.0 494 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M496.4 494 V545 H531 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M521.8 494 V530 H591 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M445.6 316 V250 H573 V196" fill="none" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M445.6 285 H270 V570 H400 V604" fill="none" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M648.8 316 V196" fill="none" stroke="#212529" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M725.0 316 V196" fill="none" stroke="#2f9e44" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394.8 316 V245 H573 V196" fill="none" stroke="#212529" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 316 V265 H648.8 V196" fill="none" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M725.0 316 V196" fill="none" stroke="#868e96" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M725.0 316 V196" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M471.0 494 V604" fill="none" stroke="#1c7ed6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M496.4 494 V545 H531 V604" fill="none" stroke="#f59f00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M521.8 494 V530 H591 V604" fill="none" stroke="#212529" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 285 H400.8 A6 6 0 0 0 388.8 285 H270 V570 H400 V604" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445.6 285 H400.8 A6 6 0 0 0 388.8 285 H270 V570 H400 V604" fill="none" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="445.6" cy="316" r="4.2" fill="#e03131"/>
-<circle cx="648.8" cy="316" r="4.2" fill="#212529"/>
-<circle cx="725.0" cy="316" r="4.2" fill="#2f9e44"/>
+<circle cx="394.8" cy="316" r="4.2" fill="#212529"/>
+<circle cx="725.0" cy="316" r="4.2" fill="#ffffff" stroke="#868e96" stroke-width="1"/>
 <circle cx="471.0" cy="494" r="4.2" fill="#1c7ed6"/>
 <circle cx="496.4" cy="494" r="4.2" fill="#f59f00"/>
 <circle cx="521.8" cy="494" r="4.2" fill="#212529"/>
 <circle cx="445.6" cy="285" r="5.5" fill="#e03131" stroke="#ffffff" stroke-width="1.5"/>
-<path d="M573 225 H590 M632 225 H642.8 A6 6 0 0 1 654.8 225 H725" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
-<path d="M573 225 H590 M632 225 H642.8 A6 6 0 0 1 654.8 225 H725" fill="none" stroke="#868e96" stroke-width="2.5" stroke-linecap="round"/>
-<rect x="590" y="218.5" width="42" height="13" rx="5" fill="#e9d8a6" stroke="#b59f5b"/>
-<rect x="597" y="218.5" width="4" height="13" fill="#fcc419"/>
-<rect x="604" y="218.5" width="4" height="13" fill="#7048e8"/>
-<rect x="611" y="218.5" width="4" height="13" fill="#e03131"/>
-<rect x="623" y="218.5" width="4" height="13" fill="#c9a227"/>
-<circle cx="573" cy="225" r="4" fill="#e03131" stroke="#ffffff" stroke-width="1.2"/>
-<circle cx="725" cy="225" r="4" fill="#2f9e44" stroke="#ffffff" stroke-width="1.2"/>
-<text x="562.0" y="222.0" font-size="11" fill="#343a40" font-weight="bold" text-anchor="end" >4.7 kΩ pull-up</text>
-<text x="562.0" y="237.0" font-size="10" fill="#495057" font-weight="normal" text-anchor="end" >add it if the sensor isn't found</text>
-<rect x="690" y="548" width="470" height="214" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="690" y="548" width="470" height="194" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="708.0" y="573.0" font-size="14" fill="#1b1f24" font-weight="bold" text-anchor="start" >Connections</text>
-<path d="M708 594.0 H728" stroke="#e03131" stroke-width="4.5" stroke-linecap="round"/>
-<text x="740.0" y="598.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 +</text>
+<path d="M708 594.0 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="598.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 −</text>
 <text x="830.0" y="598.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="598.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >3V3(OUT), pin 36</text>
-<path d="M708 614.5 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
-<text x="740.0" y="618.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 −</text>
+<text x="852.0" y="598.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GND, pin 38 (or any GND)</text>
+<path d="M708 614.5 H728" stroke="#e03131" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="618.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 +</text>
 <text x="830.0" y="618.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="618.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GND, pin 28 (or any GND)</text>
-<path d="M708 635.0 H728" stroke="#2f9e44" stroke-width="4.5" stroke-linecap="round"/>
+<text x="852.0" y="618.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >3V3(OUT), pin 36</text>
+<path d="M708 635.0 H728" stroke="#868e96" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M708 635.0 H728" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
 <text x="740.0" y="639.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 D</text>
 <text x="830.0" y="639.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
 <text x="852.0" y="639.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP19, pin 25 (1-Wire data)</text>
-<path d="M708 655.5 H728" stroke="#868e96" stroke-width="2.5" stroke-linecap="round"/>
-<text x="740.0" y="659.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >4.7 kΩ</text>
+<path d="M708 655.5 H728" stroke="#e03131" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="659.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED VCC</text>
 <text x="830.0" y="659.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="659.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >between CT1780 D and 3V3, if needed</text>
-<path d="M708 676.0 H728" stroke="#e03131" stroke-width="4.5" stroke-linecap="round"/>
-<text x="740.0" y="680.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED VCC</text>
+<text x="852.0" y="659.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >3V3(OUT), pin 36</text>
+<path d="M708 676.0 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="680.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED GND</text>
 <text x="830.0" y="680.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="680.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >3V3(OUT), pin 36</text>
-<path d="M708 696.5 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
-<text x="740.0" y="700.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED GND</text>
+<text x="852.0" y="680.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GND, pin 8 (or any GND)</text>
+<path d="M708 696.5 H728" stroke="#1c7ed6" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="700.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SDA</text>
 <text x="830.0" y="700.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="700.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GND, pin 8 (or any GND)</text>
-<path d="M708 717.0 H728" stroke="#1c7ed6" stroke-width="4.5" stroke-linecap="round"/>
-<text x="740.0" y="721.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SDA</text>
+<text x="852.0" y="700.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP4, pin 6 (I²C0)</text>
+<path d="M708 717.0 H728" stroke="#f59f00" stroke-width="4.5" stroke-linecap="round"/>
+<text x="740.0" y="721.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SCL</text>
 <text x="830.0" y="721.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="721.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP4, pin 6 (I²C0)</text>
-<path d="M708 737.5 H728" stroke="#f59f00" stroke-width="4.5" stroke-linecap="round"/>
-<text x="740.0" y="741.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SCL</text>
-<text x="830.0" y="741.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
-<text x="852.0" y="741.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP5, pin 7 (I²C0)</text>
+<text x="852.0" y="721.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP5, pin 7 (I²C0)</text>
 <rect x="18" y="600" width="340" height="178" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="34.0" y="624.0" font-size="13.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >Notes</text>
 <text x="34.0" y="644.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• USB carries power and the serial console. The console</text>
 <text x="34.0" y="659.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   is also on UART0: GP0 TX (pin 1), GP1 RX (pin 2).</text>
-<text x="34.0" y="675.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Power the CT1780 from 3V3(OUT), not VBUS, so its</text>
-<text x="34.0" y="690.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   data line stays at 3.3 V logic.</text>
+<text x="34.0" y="675.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Power the CT1780 from 3V3(OUT), not VBUS: its own</text>
+<text x="34.0" y="690.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   1 kΩ pull-up (R2) ties D to +. Add no resistor.</text>
 <text x="34.0" y="706.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Any GND pin will do: they are the square pads.</text>
 <text x="34.0" y="721.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Readings fall as the probe heats? Swap its leads.</text>
 <text x="34.0" y="737.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• OLED pin order varies by module: match the labels.</text>

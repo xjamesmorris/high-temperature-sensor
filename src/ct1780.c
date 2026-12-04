@@ -49,8 +49,9 @@ bool ct1780_init(ct1780_t *dev, PIO pio, uint gpio) {
     if (!ow_init(&dev->ow, pio, offset, gpio)) {
         return false;
     }
-    // Replace the pad's default pull-down with the weak pull-up. This isn't
-    // enough for the bus on its own: it still needs ~4.7k to 3V3.
+    // Replace the pad's default pull-down with the weak pull-up. That is too
+    // weak for the bus on its own; the Gravity CT1780 board has its own 1k
+    // pull-up (R2).
     gpio_pull_up(gpio);
     ct1780_find(dev);
     return true;
