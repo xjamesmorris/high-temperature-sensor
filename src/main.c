@@ -18,6 +18,7 @@
 #include "pico/binary_info.h"
 #include "hardware/i2c.h"
 #include "hardware/watchdog.h"
+#include "build_info.h"
 #include "ct1780.h"
 #include "ssd1306.h"
 
@@ -77,7 +78,9 @@ bi_decl(bi_1pin_with_name(OW_GPIO, "CT1780 1-Wire data"));
 #if defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
 bi_decl(bi_2pins_with_func(PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C));
 #endif
-// Which display this build is for, as "picotool info" shows it
+// The commit this was built from, and which display it is for, as
+// "picotool info" shows them
+bi_decl(bi_program_build_attribute("commit " HT_BUILD_COMMIT));
 #if SSD1306_HEIGHT == 64
 bi_decl(bi_program_feature("128x64 OLED"));
 #else
@@ -238,6 +241,8 @@ static void print_status(void) {
 
     printf("# ht-sensor %s: DFRobot Gravity CT1780 K-type thermocouple logger\n",
            HT_SENSOR_VERSION);
+    printf("# build: commit %s, %s %s, %dx%d OLED, Pico SDK %s\n", HT_BUILD_COMMIT, PICO_BOARD,
+           PICO_PLATFORM_STRING, SSD1306_WIDTH, SSD1306_HEIGHT, PICO_SDK_VERSION_STRING);
     if (watchdog_reset) {
         printf("# the last restart was the watchdog: the sampling loop had stalled\n");
     }

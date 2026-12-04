@@ -69,6 +69,17 @@ target_link_libraries(ht-sensor
     onewire_library
     )
 
+# build_info.h names the git commit, for the "?" command and picotool info.
+# It is regenerated on every build, so it can't go stale.
+set(BUILD_INFO_H ${CMAKE_CURRENT_BINARY_DIR}/build_info/build_info.h)
+add_custom_target(ht_build_info
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${BUILD_INFO_H}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_info.cmake
+    BYPRODUCTS ${BUILD_INFO_H}
+    VERBATIM)
+add_dependencies(ht-sensor ht_build_info)
+target_include_directories(ht-sensor PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/build_info)
+
 pico_set_program_name(ht-sensor "ht-sensor")
 pico_set_program_description(ht-sensor "High-temperature probe display and serial logger (DFRobot Gravity CT1780 K-type thermocouple)")
 pico_set_program_version(ht-sensor "${PROJECT_VERSION}")

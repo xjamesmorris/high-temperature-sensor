@@ -196,6 +196,13 @@ static bool row_blank(const uint8_t *frame, int row) {
     return true;
 }
 
+// The build line, from test/fake/build_info.h and the fake SDK's defines
+#if SSD1306_HEIGHT == 64
+#define BUILD_LINE "# build: commit 0123abc-dirty, pico2 rp2350-riscv, 128x64 OLED, Pico SDK 2.3.1\n"
+#else
+#define BUILD_LINE "# build: commit 0123abc-dirty, pico2 rp2350-riscv, 128x32 OLED, Pico SDK 2.3.1\n"
+#endif
+
 // Where the screens go: centred top to bottom
 #if SSD1306_HEIGHT == 64
 #define BANNER_ROW 2    // four lines in rows 2-5 of 8
@@ -301,7 +308,8 @@ static void test_help_command(void) {
     const char *names[] = {"?", "h", "help", "HELP"};
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         const char *out = run_command(names[i]);
-        CHECK_CONTAINS(out, "# ht-sensor dev: DFRobot Gravity CT1780 K-type thermocouple logger\n");
+        CHECK_CONTAINS(out, "# ht-sensor dev: DFRobot Gravity CT1780 K-type thermocouple logger\n"
+                            BUILD_LINE);
         CHECK_CONTAINS(out, "# sensor not found: check the wiring (see README)\n");
         CHECK_CONTAINS(out, "# commands: 'i <secs>' sets the log interval (1-3600), '?' shows this status\n");
         check_comment_lines(out);
@@ -404,7 +412,8 @@ static void test_boot_and_log(void) {
     // t=15
     CHECK_INT(run_firmware(13, &out), 1);
 
-    const char *banner = "# ht-sensor dev: DFRobot Gravity CT1780 K-type thermocouple logger\n";
+    const char *banner = "# ht-sensor dev: DFRobot Gravity CT1780 K-type thermocouple logger\n"
+                         BUILD_LINE;
     CHECK(strncmp(out, banner, strlen(banner)) == 0);
     CHECK_CONTAINS(out, "# 1-Wire data on GP19, OLED ok\n");
     CHECK_CONTAINS(out, ", conversion busy signal not seen yet\n");

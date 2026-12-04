@@ -71,6 +71,12 @@ the file to the RP2350 drive, or run:
 
 Either way the firmware is written to flash, so it runs on every power-up.
 
+To see which build a Pico is running, type `?` on the serial console. Its
+`# build:` line names the git commit the firmware was built from (with
+`-dirty` if the tree had uncommitted changes), the board and platform, the OLED
+size and the Pico SDK version. `picotool info -a` shows the commit too, under
+build attributes.
+
 ### 128x64 OLED
 
 The firmware is built for a 128x32 OLED by default. For a 128x64 one, such as
@@ -136,6 +142,7 @@ boot the firmware waits up to 3 s for a USB terminal, so the banner isn't lost.
 
 ```
 # ht-sensor 0.1.0: DFRobot Gravity CT1780 K-type thermocouple logger
+# build: commit e01fd7a, pico2 rp2350-riscv, 128x32 OLED, Pico SDK 2.3.1
 # 1-Wire data on GP19, OLED ok
 # sensor 3B:xx:xx:xx:xx:xx:xx:xx, conversion busy signal not seen yet
 # uptime 0:00:01, logging every 5 s, columns: seconds,temp_c
@@ -176,7 +183,7 @@ readings, so a flood of input can't stop the sampling.
 |---|---|
 | `i <secs>` or `interval <secs>` | Set the log interval, 1–3600 s. It is not saved across a reboot. |
 | `i` | Show the current interval. |
-| `?` or `help` | Reprint the banner and status, including the last raw scratchpad bytes. |
+| `?` or `help` | Reprint the banner and status, including the build and the last raw scratchpad bytes. |
 
 ## OLED
 

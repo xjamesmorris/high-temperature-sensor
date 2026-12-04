@@ -13,6 +13,12 @@
 #define PICO_ERROR_GENERIC (-1)
 #define PICO_ERROR_TIMEOUT (-2)
 
+// What the SDK's build defines on the compiler command line, or in
+// pico/version.h
+#define PICO_BOARD "pico2"
+#define PICO_PLATFORM_STRING "rp2350-riscv"
+#define PICO_SDK_VERSION_STRING "2.3.1"
+
 // The pico2 board's default I2C pins
 #define PICO_DEFAULT_I2C 0
 #define PICO_DEFAULT_I2C_SDA_PIN 4
