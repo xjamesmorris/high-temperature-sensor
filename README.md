@@ -98,6 +98,10 @@ The tests build with UBSan. Where AddressSanitizer works, add it with
 `make -C test SANITIZE=-fsanitize=address,undefined`; it hangs at startup with
 Apple clang 17. Set `TEST_VERBOSE=1` to see each test's name as it runs.
 
+GitHub Actions runs the tests on every push and pull request
+(`.github/workflows/tests.yml`): with gcc and clang on Linux, with
+AddressSanitizer added, and with clang on macOS.
+
 ## Serial output
 
 The console runs on USB (CDC) and on UART0 (GP0 TX / GP1 RX, 115200 8N1). At
