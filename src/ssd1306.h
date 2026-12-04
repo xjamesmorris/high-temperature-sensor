@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-// Minimal driver for an SSD1306 128x32 OLED on I2C (e.g. Adafruit PiOLED),
-// based on the pico-examples i2c/ssd1306_i2c example
+// Minimal driver for an SSD1306 128x32 or 128x64 OLED on I2C (e.g. Adafruit
+// PiOLED, Elegoo 0.96" I2C OLED), based on the pico-examples i2c/ssd1306_i2c
+// example
 
 #ifndef HT_SSD1306_H
 #define HT_SSD1306_H
@@ -14,8 +15,22 @@
 #include "hardware/i2c.h"
 
 #define SSD1306_WIDTH    128
+
+// 32 for a 128x32 display, 64 for a 128x64 one
+#ifndef SSD1306_HEIGHT
 #define SSD1306_HEIGHT   32
+#endif
+#if SSD1306_HEIGHT != 32 && SSD1306_HEIGHT != 64
+#error "SSD1306_HEIGHT must be 32 or 64"
+#endif
+
+// 8-pixel text rows (the controller's pages)
+#define SSD1306_ROWS     (SSD1306_HEIGHT / 8)
+
+// 0x3D on modules set to the SSD1306's other address
+#ifndef SSD1306_I2C_ADDR
 #define SSD1306_I2C_ADDR 0x3C
+#endif
 
 // Send the init sequence and turn the display on. The I2C instance and its
 // pins must already be set up. Returns false if the display doesn't respond.
@@ -27,7 +42,7 @@ void ssd1306_clear(void);
 // Draw text into the frame buffer using an 8x8 font. Available characters
 // are A-Z, 0-9, '.', '-', ':' and '^' (drawn as a degree sign): lower case is
 // drawn as upper case, anything else as a space.
-// row is the 8-pixel text row, 0 to (SSD1306_HEIGHT / 8) - 1.
+// row is the 8-pixel text row, 0 to SSD1306_ROWS - 1.
 void ssd1306_draw_string(int x, int row, const char *str);
 
 // As ssd1306_draw_string, but at double size: 16x16 pixels per character,

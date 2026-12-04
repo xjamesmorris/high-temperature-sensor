@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "hardware/gpio.h"
+#include "ssd1306.h"
 
 // Put everything back as at power-on, apart from the 1-Wire bus (owsim_clear)
 void fake_reset(void);
@@ -29,8 +30,8 @@ size_t fake_console_pending(void);
 extern bool fake_gpio_pulled_up[FAKE_NUM_GPIOS];
 extern bool fake_pio_full;          // no room for the 1-Wire program
 
-// ---- I2C: an SSD1306 at 0x3C ----
-#define FAKE_OLED_FRAME_LEN (128 * 4)
+// ---- I2C: an SSD1306 at 0x3C, the size the firmware is built for ----
+#define FAKE_OLED_FRAME_LEN (SSD1306_WIDTH * SSD1306_HEIGHT / 8)
 extern bool fake_oled_present;      // the OLED acknowledges its address
 extern int fake_i2c_fail_after;     // fail writes after this many more (-1 = never)
 extern uint8_t fake_oled_cmds[4096];// command bytes received, in order

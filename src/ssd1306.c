@@ -9,8 +9,7 @@
 #include "ssd1306.h"
 #include "ssd1306_font.h"
 
-#define NUM_PAGES (SSD1306_HEIGHT / 8)
-#define BUF_LEN   (SSD1306_WIDTH * NUM_PAGES)
+#define BUF_LEN (SSD1306_WIDTH * SSD1306_ROWS)
 
 // Stops a stuck bus from hanging the program
 #define TIMEOUT_PER_CHAR_US 1000
@@ -49,7 +48,9 @@ bool ssd1306_init(i2c_inst_t *i2c) {
         0xA8, SSD1306_HEIGHT - 1, // multiplex ratio
         0xC8,                   // COM scan direction: COM[N-1] to COM0
         0xD3, 0x00,             // no display offset
-        0xDA, 0x02,             // COM pins config for 128x32
+        // COM pins config: sequential on 128x32 panels, alternative on
+        // 128x64 ones
+        0xDA, SSD1306_HEIGHT == 64 ? 0x12 : 0x02,
         0xD5, 0x80,             // clock divide ratio / oscillator frequency
         0xD9, 0xF1,             // pre-charge period (internal VCC)
         0xDB, 0x30,             // VCOMH deselect level
@@ -85,7 +86,7 @@ static int font_index(char c) {
 }
 
 void ssd1306_draw_string(int x, int row, const char *str) {
-    if (row < 0 || row >= NUM_PAGES) {
+    if (row < 0 || row >= SSD1306_ROWS) {
         return;
     }
     for (; *str && x >= 0 && x <= SSD1306_WIDTH - 8; str++, x += 8) {
@@ -105,7 +106,7 @@ static uint16_t stretch_column(uint8_t bits) {
 }
 
 void ssd1306_draw_string_2x(int x, int row, const char *str) {
-    if (row < 0 || row + 1 >= NUM_PAGES) {
+    if (row < 0 || row + 1 >= SSD1306_ROWS) {
         return;
     }
     uint8_t *top = &framebuf[row * SSD1306_WIDTH];
@@ -125,7 +126,7 @@ void ssd1306_draw_string_2x(int x, int row, const char *str) {
 bool ssd1306_show(void) {
     static const uint8_t cmds[] = {
         0x21, 0, SSD1306_WIDTH - 1, // column address range
-        0x22, 0, NUM_PAGES - 1,     // page address range
+        0x22, 0, SSD1306_ROWS - 1,  // page address range
     };
     return send_cmds(cmds, sizeof(cmds)) && write_bytes(tx_buf, sizeof(tx_buf));
 }

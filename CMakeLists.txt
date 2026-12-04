@@ -28,6 +28,16 @@ set(CMAKE_CXX_STANDARD 17)
 # banner isn't lost. Boot carries on without one (e.g. on a USB power brick).
 set(PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS 3000)
 
+# OLED height in pixels: 32 for a 128x32 display such as the Adafruit PiOLED,
+# 64 for a 128x64 one such as the Elegoo 0.96" I2C OLED. Change it here, or
+# configure with -DOLED_HEIGHT=64.
+if(NOT DEFINED OLED_HEIGHT)
+    set(OLED_HEIGHT 32)
+endif()
+if(NOT OLED_HEIGHT MATCHES "^(32|64)$")
+    message(FATAL_ERROR "OLED_HEIGHT must be 32 or 64, not '${OLED_HEIGHT}'")
+endif()
+
 pico_sdk_init()
 
 add_subdirectory(lib/onewire_library)
@@ -44,6 +54,7 @@ set_source_files_properties(src/main.c src/ct1780.c src/ssd1306.c
 
 target_compile_definitions(ht-sensor PRIVATE
     HT_SENSOR_VERSION="${PROJECT_VERSION}"
+    SSD1306_HEIGHT=${OLED_HEIGHT}
     # Don't reboot into BOOTSEL when a host opens the USB serial port at 1200
     # baud (easy to trigger by accident). picotool's reset over its vendor
     # interface stays enabled, so "picotool load -f" still works.

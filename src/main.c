@@ -5,7 +5,8 @@
 // DFRobot Gravity CT1780 K-type thermocouple board on a Raspberry Pi Pico 2.
 //
 // Shows a startup banner, then just the live temperature on an SSD1306
-// 128x32 OLED, and logs "seconds,temp_c" lines to the USB and UART serial consoles.
+// 128x32 or 128x64 OLED, and logs "seconds,temp_c" lines to the USB and UART
+// serial consoles.
 // The sensor is read once a second; log lines go out every LOG_INTERVAL_S
 // seconds, changeable at runtime with the "i <secs>" serial command.
 
@@ -75,6 +76,12 @@
 bi_decl(bi_1pin_with_name(OW_GPIO, "CT1780 1-Wire data"));
 #if defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
 bi_decl(bi_2pins_with_func(PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C));
+#endif
+// Which display this build is for, as "picotool info" shows it
+#if SSD1306_HEIGHT == 64
+bi_decl(bi_program_feature("128x64 OLED"));
+#else
+bi_decl(bi_program_feature("128x32 OLED"));
 #endif
 
 static ct1780_t sensor;
@@ -152,17 +159,19 @@ static void oled_center_2x(int row, const char *str) {
     ssd1306_draw_string_2x((SSD1306_WIDTH - 16 * (int)strlen(str)) / 2, row, str);
 }
 
+// Four lines, centred top to bottom
 static void oled_banner(void) {
     if (!oled_ok) {
         return;
     }
+    const int top = (SSD1306_ROWS - 4) / 2;
     char buf[17];
     ssd1306_clear();
-    oled_center(0, "HT SENSOR");
-    oled_center(1, "V" HT_SENSOR_VERSION);
-    oled_center(2, sensor.found ? "PROBE OK" : "NO PROBE");
+    oled_center(top, "HT SENSOR");
+    oled_center(top + 1, "V" HT_SENSOR_VERSION);
+    oled_center(top + 2, sensor.found ? "PROBE OK" : "NO PROBE");
     snprintf(buf, sizeof(buf), "LOG %luS", (unsigned long)log_interval_s);
-    oled_center(3, buf);
+    oled_center(top + 3, buf);
     oled_ok = ssd1306_show();
 }
 
@@ -184,7 +193,7 @@ static void oled_live(ct1780_status_t status, const ct1780_reading_t *r) {
     case CT1780_OUT_OF_RANGE: strcpy(buf, "RANGE"); break;
     }
     ssd1306_clear();
-    oled_center_2x(1, buf);
+    oled_center_2x((SSD1306_ROWS - 2) / 2, buf);
     oled_ok = ssd1306_show();
 }
 
@@ -214,6 +223,14 @@ static void print_rom(uint64_t rom) {
     }
 }
 
+static void print_oled_state(void) {
+    if (oled_ok) {
+        printf("ok\n");
+    } else {
+        printf("not responding at I2C address 0x%02x\n", SSD1306_I2C_ADDR);
+    }
+}
+
 // Everything except data lines starts with '#', so a captured log stays CSV
 static void print_status(void) {
     char uptime[16];
@@ -224,8 +241,8 @@ static void print_status(void) {
     if (watchdog_reset) {
         printf("# the last restart was the watchdog: the sampling loop had stalled\n");
     }
-    printf("# 1-Wire data on GP%d, OLED %s\n", OW_GPIO,
-           oled_ok ? "ok" : "not responding at I2C address 0x3c");
+    printf("# 1-Wire data on GP%d, OLED ", OW_GPIO);
+    print_oled_state();
     if (sensor.found) {
         printf("# sensor ");
         print_rom(sensor.rom);
@@ -401,7 +418,8 @@ static void tick(uint32_t t) {
     oled_live(status, &r);
     if (oled_ok != oled_was_ok) {
         echo_break();
-        printf("# OLED %s\n", oled_ok ? "ok" : "not responding at I2C address 0x3c");
+        printf("# OLED ");
+        print_oled_state();
     }
 
     echo_restore();

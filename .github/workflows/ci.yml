@@ -120,18 +120,22 @@ jobs:
               sudo apt-get install -y -q --no-install-recommends "${pkgs[@]}"
           fi
 
-      # The variables the extension's pico-vscode.cmake would set
+      # For each OLED height, with the variables the extension's
+      # pico-vscode.cmake would set
       - name: Build
         run: |
           P=$HOME/.pico-sdk
-          cmake -S . -B build -G Ninja \
-              -DPICO_SDK_PATH="$P/sdk/$SDK_VERSION" \
-              -DPICO_TOOLCHAIN_PATH="$P/toolchain/$TOOLCHAIN_VERSION" \
-              -DPICO_PLATFORM=rp2350-riscv \
-              -Dpioasm_DIR="$P/tools/$SDK_VERSION/pioasm" \
-              -Dpicotool_DIR="$P/picotool/$PICOTOOL_VERSION/picotool"
-          ninja -C build | tee build.log
-          "$P/toolchain/$TOOLCHAIN_VERSION/bin/riscv32-pico-elf-size" build/ht-sensor.elf
+          for h in 32 64; do
+              cmake -S . -B "build/oled$h" -G Ninja \
+                  -DPICO_SDK_PATH="$P/sdk/$SDK_VERSION" \
+                  -DPICO_TOOLCHAIN_PATH="$P/toolchain/$TOOLCHAIN_VERSION" \
+                  -DPICO_PLATFORM=rp2350-riscv \
+                  -Dpioasm_DIR="$P/tools/$SDK_VERSION/pioasm" \
+                  -Dpicotool_DIR="$P/picotool/$PICOTOOL_VERSION/picotool" \
+                  -DOLED_HEIGHT=$h
+              ninja -C "build/oled$h" | tee -a build.log
+          done
+          "$P/toolchain/$TOOLCHAIN_VERSION/bin/riscv32-pico-elf-size" build/oled*/ht-sensor.elf
 
       - name: No warnings in this repository's sources
         run: |
@@ -144,6 +148,6 @@ jobs:
         with:
           name: ht-sensor-${{ github.sha }}
           path: |
-            build/ht-sensor.uf2
-            build/ht-sensor.elf
+            build/oled*/ht-sensor.uf2
+            build/oled*/ht-sensor.elf
           if-no-files-found: error

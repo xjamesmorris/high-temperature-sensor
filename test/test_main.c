@@ -196,10 +196,26 @@ static bool row_blank(const uint8_t *frame, int row) {
     return true;
 }
 
-// The live screen: just the text, double size, in rows 1-2
+// Where the screens go: centred top to bottom
+#if SSD1306_HEIGHT == 64
+#define BANNER_ROW 2    // four lines in rows 2-5 of 8
+#define LIVE_ROW   3    // double size in rows 3-4 of 8
+#else
+#define BANNER_ROW 0
+#define LIVE_ROW   1
+#endif
+
+// The live screen: just the text, double size, every other row blank
 static bool live_screen_shows(const char *text) {
-    return frame_shows(fake_oled_frame, 1, text, 2) && row_blank(fake_oled_frame, 0) &&
-           row_blank(fake_oled_frame, 3);
+    if (!frame_shows(fake_oled_frame, LIVE_ROW, text, 2)) {
+        return false;
+    }
+    for (int row = 0; row < SSD1306_HEIGHT / 8; row++) {
+        if (row != LIVE_ROW && row != LIVE_ROW + 1 && !row_blank(fake_oled_frame, row)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // ---- tests ----
@@ -527,16 +543,21 @@ static void test_oled_banner(void) {
     oled_bus_init();
     oled_ok = oled_try_init();
     oled_banner();
-    CHECK(frame_shows(fake_oled_frame, 0, "HT SENSOR", 1));
-    CHECK(frame_shows(fake_oled_frame, 1, "VDEV", 1));
-    CHECK(frame_shows(fake_oled_frame, 2, "NO PROBE", 1));
-    CHECK(frame_shows(fake_oled_frame, 3, "LOG 5S", 1));
+    CHECK(frame_shows(fake_oled_frame, BANNER_ROW, "HT SENSOR", 1));
+    CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 1, "VDEV", 1));
+    CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 2, "NO PROBE", 1));
+    CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 3, "LOG 5S", 1));
+    for (int row = 0; row < SSD1306_HEIGHT / 8; row++) {
+        if (row < BANNER_ROW || row > BANNER_ROW + 3) {
+            CHECK(row_blank(fake_oled_frame, row));
+        }
+    }
 
     sensor.found = true;
     log_interval_s = 3600;
     oled_banner();
-    CHECK(frame_shows(fake_oled_frame, 2, "PROBE OK", 1));
-    CHECK(frame_shows(fake_oled_frame, 3, "LOG 3600S", 1));
+    CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 2, "PROBE OK", 1));
+    CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 3, "LOG 3600S", 1));
 }
 
 static void test_oled_fits_every_temperature(void) {
@@ -583,5 +604,5 @@ int main(void) {
     RUN_TEST(test_oled_banner);
     RUN_TEST(test_oled_fits_every_temperature);
     free(captured);
-    return test_report("main");
+    return test_report(SSD1306_HEIGHT == 32 ? "main" : "main (SSD1306_HEIGHT=64)");
 }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="780" viewBox="0 0 1180 780" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="796" viewBox="0 0 1180 796" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">ht-sensor wiring</title>
-<desc id="desc">Raspberry Pi Pico 2 wired to a DFRobot Gravity CT1780 thermocouple amplifier (+ to 3V3(OUT) pin 36, minus to GND pin 28, D to GP19 pin 25, optional 4.7 kilohm pull-up from D to 3V3) and an optional SSD1306 128x32 I2C OLED (VCC to 3V3(OUT) pin 36, GND to pin 8, SDA to GP4 pin 6, SCL to GP5 pin 7).</desc>
-<rect x="0.5" y="0.5" width="1179" height="779" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<desc id="desc">Raspberry Pi Pico 2 wired to a DFRobot Gravity CT1780 thermocouple amplifier (+ to 3V3(OUT) pin 36, minus to GND pin 28, D to GP19 pin 25, optional 4.7 kilohm pull-up from D to 3V3) and an optional SSD1306 128x32 or 128x64 I2C OLED (VCC to 3V3(OUT) pin 36, GND to pin 8, SDA to GP4 pin 6, SCL to GP5 pin 7).</desc>
+<rect x="0.5" y="0.5" width="1179" height="795" rx="14" fill="#ffffff" stroke="#d0d7de"/>
 <text x="28.0" y="42.0" font-size="22" fill="#1b1f24" font-weight="bold" text-anchor="start" >ht-sensor wiring</text>
 <text x="28.0" y="64.0" font-size="12.5" fill="#57606a" font-weight="normal" text-anchor="start" >Raspberry Pi Pico 2, top view, USB on the left. Pins as the firmware uses them.</text>
 <rect x="955" y="62" width="205" height="170" rx="12" fill="#fff4e6" stroke="#f08c00" stroke-width="2" stroke-dasharray="7 5"/>
@@ -46,8 +46,8 @@
 <text x="591.0" y="621.0" font-size="9.5" fill="#e9ecef" font-weight="bold" text-anchor="middle" >GND</text>
 <rect x="395" y="628" width="200" height="50" rx="2" fill="#05080c" stroke="#343a40"/>
 <text x="495.0" y="663.0" font-size="27" fill="#74c0fc" font-weight="bold" text-anchor="middle" font-family="Menlo, Consolas, DejaVu Sans Mono, monospace" letter-spacing="2">21.5°C</text>
-<text x="495.0" y="720.0" font-size="11.5" fill="#343a40" font-weight="bold" text-anchor="middle" >SSD1306 128×32 I²C OLED (optional)</text>
-<text x="495.0" y="736.0" font-size="10" fill="#868e96" font-weight="normal" text-anchor="middle" >I²C address 0x3C</text>
+<text x="495.0" y="720.0" font-size="11.5" fill="#343a40" font-weight="bold" text-anchor="middle" >SSD1306 I²C OLED (optional)</text>
+<text x="495.0" y="736.0" font-size="10" fill="#868e96" font-weight="normal" text-anchor="middle" >128×32 or 128×64, I²C address 0x3C</text>
 <rect x="330" y="300" width="510" height="210" rx="10" fill="#1f7a45" stroke="#145c32" stroke-width="1.5"/>
 <rect x="304" y="383" width="38" height="44" rx="3" fill="#c3c9d0" stroke="#7d848c" stroke-width="1.5"/>
 <rect x="309" y="393" width="9" height="24" rx="1.5" fill="#8a929b"/>
@@ -286,7 +286,7 @@
 <text x="740.0" y="741.5" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >OLED SCL</text>
 <text x="830.0" y="741.5" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
 <text x="852.0" y="741.5" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >GP5, pin 7 (I²C0)</text>
-<rect x="18" y="600" width="340" height="162" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="18" y="600" width="340" height="178" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="34.0" y="624.0" font-size="13.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >Notes</text>
 <text x="34.0" y="644.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• USB carries power and the serial console. The console</text>
 <text x="34.0" y="659.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   is also on UART0: GP0 TX (pin 1), GP1 RX (pin 2).</text>
@@ -296,4 +296,5 @@
 <text x="34.0" y="721.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Readings fall as the probe heats? Swap its leads.</text>
 <text x="34.0" y="737.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• OLED pin order varies by module: match the labels.</text>
 <text x="34.0" y="752.5" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   Adafruit PiOLED: pins 1 3V3, 3 SDA, 5 SCL, 6 GND.</text>
+<text x="34.0" y="768.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   Elegoo 0.96″ 128×64: GND, VCC, SCL, SDA.</text>
 </svg>

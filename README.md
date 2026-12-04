@@ -6,7 +6,8 @@ drying.
 
 It reads a DFRobot Gravity CT1780 1-Wire K-type thermocouple amplifier
 ([SEN0656](https://wiki.dfrobot.com/SEN0656)). The live temperature goes to a
-128x32 SSD1306 OLED, and `seconds,temp_c` lines go to the serial console.
+128x32 or 128x64 SSD1306 OLED, and `seconds,temp_c` lines go to the serial
+console.
 
 Author: James Morris <jmorris@namei.org>
 
@@ -16,8 +17,9 @@ Author: James Morris <jmorris@namei.org>
 - DFRobot Gravity CT1780 board with its K-type probe. The probe is rated
   0–800 °C. The amplifier board itself is only rated −40–125 °C, so keep it
   outside the oven.
-- Optional: SSD1306 128x32 I2C OLED, such as the Adafruit PiOLED. Without one,
-  the firmware runs serial-only.
+- Optional: an SSD1306 I2C OLED, either 128x32 such as the Adafruit PiOLED
+  (the default) or 128x64 such as the Elegoo 0.96" I2C OLED (see
+  [128x64 OLED](#128x64-oled)). Without one, the firmware runs serial-only.
 
 ### Wiring
 
@@ -35,6 +37,9 @@ Author: James Morris <jmorris@namei.org>
 | SDA | GP4, pin 6 |
 | SCL | GP5, pin 7 |
 | VCC / GND | 3V3 / GND |
+
+OLED modules put these pins in different orders, so wire by the labels. The
+Elegoo 0.96" module's header reads `GND VCC SCL SDA`.
 
 **1-Wire pull-up:** the bus needs about 4.7 kΩ from `D` to 3V3. DFRobot
 doesn't document whether the Gravity board has one fitted. If the sensor is
@@ -62,6 +67,20 @@ the file to the RP2350 drive, or run:
 ```
 
 Either way the firmware is written to flash, so it runs on every power-up.
+
+### 128x64 OLED
+
+The firmware is built for a 128x32 OLED by default. For a 128x64 one, such as
+the Elegoo 0.96" I2C OLED, set `OLED_HEIGHT` to 64: change it near the top of
+`CMakeLists.txt`, or add `-DOLED_HEIGHT=64` to the first `cmake` command above.
+A value given with `-D` stays in the build directory until you give another.
+The screens are the same, centred top to bottom. If the text comes out striped
+or squashed, the height doesn't match the display. `picotool info` shows which
+display a UF2 or a connected Pico's firmware is for, as `features: 128x64 OLED`
+or `128x32 OLED`.
+
+The firmware looks for the OLED at I2C address 0x3C, the address most of these
+modules use. For one set to 0x3D, see `SSD1306_I2C_ADDR` below.
 
 The build turns off the SDK's "reboot into BOOTSEL when the USB serial port is
 opened at 1200 baud" trigger, because a terminal or tool can hit it by accident
@@ -94,16 +113,18 @@ command or given corrupted reads.
 - `test_main`: console commands and echo, log timing, status notices, the
   OLED screens, and whole boots through `main()`.
 
+`test_ssd1306` and `test_main` are built a second time for a 128x64 OLED.
+
 The tests build with UBSan. Where AddressSanitizer works, add it with
 `make -C test SANITIZE=-fsanitize=address,undefined`; it hangs at startup with
 Apple clang 17. Set `TEST_VERBOSE=1` to see each test's name as it runs.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the tests on every push and
 pull request: with gcc and clang on Linux, with AddressSanitizer added, and
-with clang on macOS. It also builds the firmware with the same Pico SDK,
-toolchain and picotool as the VS Code extension, fails on any compiler warning
-in this repository's code, and keeps `ht-sensor.uf2` and `ht-sensor.elf` as a
-download on the run's page.
+with clang on macOS. It also builds the firmware for both OLED heights with the
+same Pico SDK, toolchain and picotool as the VS Code extension, fails on any
+compiler warning in this repository's code, and keeps each build's
+`ht-sensor.uf2` and `ht-sensor.elf` as a download on the run's page.
 
 ## Serial output
 
@@ -195,6 +216,7 @@ in `CMakeLists.txt`:
 | `OLED_I2C_BAUD` | 100000 | OLED I2C clock. |
 | `OLED_POWERUP_MS` | 500 | Time after boot before the OLED is set up. |
 | `OLED_REINIT_S` | 60 | How often the OLED init sequence is re-sent. |
+| `SSD1306_I2C_ADDR` | 0x3C | OLED I2C address. |
 | `WATCHDOG_MS` | 5000 | Watchdog timeout (up to 16777 on the RP2350). |
 | `CT1780_CHECK_FAULT` | 1 | Treat the scratchpad fault flag as a probe fault. |
 

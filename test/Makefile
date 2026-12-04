@@ -25,7 +25,7 @@ SRC = ../src
 LIB = ../lib/onewire_library/onewire_library.c
 
 TESTS = $(B)/test_onewire $(B)/test_ct1780 $(B)/test_ct1780_nofault \
-        $(B)/test_ssd1306 $(B)/test_main
+        $(B)/test_ssd1306 $(B)/test_ssd1306_64 $(B)/test_main $(B)/test_main_64
 
 FAKES = fake_sdk.c owsim.c
 HEADERS = $(wildcard fake/*.h fake/*/*.h *.h $(SRC)/*.h ../lib/onewire_library/*.h)
@@ -52,9 +52,16 @@ $(B)/test_ct1780_nofault: test_ct1780.c $(SRC)/ct1780.c $(LIB) $(FAKES) $(HEADER
 $(B)/test_ssd1306: test_ssd1306.c $(SRC)/ssd1306.c $(FAKES) $(HEADERS) | $(B)
 	$(CC) $(CPPFLAGS) $(ALL_CFLAGS) -o $@ test_ssd1306.c $(SRC)/ssd1306.c $(FAKES) $(LDLIBS)
 
+# The same tests for a 128x64 display (OLED_HEIGHT=64 in CMake)
+$(B)/test_ssd1306_64: test_ssd1306.c $(SRC)/ssd1306.c $(FAKES) $(HEADERS) | $(B)
+	$(CC) $(CPPFLAGS) -DSSD1306_HEIGHT=64 $(ALL_CFLAGS) -o $@ test_ssd1306.c $(SRC)/ssd1306.c $(FAKES) $(LDLIBS)
+
 # test_main.c #includes main.c
 $(B)/test_main: test_main.c $(SRC)/main.c $(SRC)/ct1780.c $(SRC)/ssd1306.c $(LIB) $(FAKES) $(HEADERS) | $(B)
 	$(CC) $(CPPFLAGS) $(ALL_CFLAGS) -o $@ test_main.c $(SRC)/ct1780.c $(SRC)/ssd1306.c $(LIB) $(FAKES) $(LDLIBS)
+
+$(B)/test_main_64: test_main.c $(SRC)/main.c $(SRC)/ct1780.c $(SRC)/ssd1306.c $(LIB) $(FAKES) $(HEADERS) | $(B)
+	$(CC) $(CPPFLAGS) -DSSD1306_HEIGHT=64 $(ALL_CFLAGS) -o $@ test_main.c $(SRC)/ct1780.c $(SRC)/ssd1306.c $(LIB) $(FAKES) $(LDLIBS)
 
 clean:
 	rm -rf $(B)

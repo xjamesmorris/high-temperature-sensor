@@ -9,6 +9,16 @@
 #include "test.h"
 
 #define GLYPHS (sizeof(font) / 8)
+#define ROWS   (SSD1306_HEIGHT / 8)
+
+// What the init sequence must set for the panel size
+#if SSD1306_HEIGHT == 64
+#define MUX_RATIO 63
+#define COM_PINS  0x12  // alternative COM pin configuration
+#else
+#define MUX_RATIO 31
+#define COM_PINS  0x02  // sequential COM pin configuration
+#endif
 
 static void test_setup(void) {
     fake_reset();
@@ -54,7 +64,7 @@ static void test_font_table(void) {
 static void test_init_sequence(void) {
     CHECK(ssd1306_init(i2c0));
     const uint8_t want[] = {
-        0xAE, 0x20, 0x00, 0x40, 0xA1, 0xA8, 31, 0xC8, 0xD3, 0x00, 0xDA, 0x02,
+        0xAE, 0x20, 0x00, 0x40, 0xA1, 0xA8, MUX_RATIO, 0xC8, 0xD3, 0x00, 0xDA, COM_PINS,
         0xD5, 0x80, 0xD9, 0xF1, 0xDB, 0x30, 0x81, 0xFF, 0xA4, 0xA6, 0x8D, 0x14,
         0x2E, 0xAF,
     };
@@ -77,7 +87,7 @@ static void test_show_sends_whole_frame(void) {
     fake_oled_ncmds = 0;
     ssd1306_clear();
     CHECK(ssd1306_show());
-    const uint8_t want[] = {0x21, 0, 127, 0x22, 0, 3};
+    const uint8_t want[] = {0x21, 0, 127, 0x22, 0, ROWS - 1};
     CHECK_INT(fake_oled_ncmds, sizeof(want));
     CHECK(memcmp(fake_oled_cmds, want, sizeof(want)) == 0);
     CHECK_INT(fake_oled_frames, 1);
@@ -131,7 +141,7 @@ static void test_draw_string_clips(void) {
     ssd1306_draw_string(121, 1, "8");
     ssd1306_draw_string(-1, 1, "8");
     ssd1306_draw_string(0, -1, "8");
-    ssd1306_draw_string(0, 4, "8");
+    ssd1306_draw_string(0, ROWS, "8");
     const uint8_t *f = shown();
     for (int x = 0; x < 128; x += 8) {
         CHECK(memcmp(&f[x], glyph(35), 8) == 0);
@@ -140,9 +150,10 @@ static void test_draw_string_clips(void) {
 
     // The last cell that fits
     ssd1306_clear();
-    ssd1306_draw_string(120, 3, "8");
+    ssd1306_draw_string(120, ROWS - 1, "8");
     f = shown();
-    CHECK(memcmp(&f[3 * 128 + 120], glyph(35), 8) == 0);
+    CHECK(memcmp(&f[(ROWS - 1) * 128 + 120], glyph(35), 8) == 0);
+    CHECK_INT(lit_bytes(f), 7);
 }
 
 // Undo the 2x stretch of one 16x16 character cell; false if it isn't an
@@ -184,10 +195,11 @@ static void test_draw_string_2x(void) {
     CHECK_INT(f[1 * 128 + 16 + 6], 0x00);
     CHECK_INT(f[2 * 128 + 16 + 6], 0x3C);
     CHECK_INT(f[2 * 128 + 16 + 9], 0x3C);
-    // Rows 0 and 3 untouched
-    for (int i = 0; i < 128; i++) {
-        CHECK_INT(f[i], 0);
-        CHECK_INT(f[3 * 128 + i], 0);
+    // The other rows untouched
+    for (int i = 0; i < ROWS * 128; i++) {
+        if (i / 128 != 1 && i / 128 != 2) {
+            CHECK_INT(f[i], 0);
+        }
     }
 }
 
@@ -195,7 +207,7 @@ static void test_draw_string_2x_clips(void) {
     CHECK(ssd1306_init(i2c0));
     ssd1306_clear();
     ssd1306_draw_string_2x(0, 0, "888888888"); // 9: one too many
-    ssd1306_draw_string_2x(0, 3, "8");          // needs rows 3 and 4
+    ssd1306_draw_string_2x(0, ROWS - 1, "8");   // needs one row too many
     ssd1306_draw_string_2x(113, 2, "8");        // past the right edge
     ssd1306_draw_string_2x(-16, 2, "8");
     const uint8_t *f = shown();
@@ -204,7 +216,7 @@ static void test_draw_string_2x_clips(void) {
         CHECK(unstretch(f, 0, x, g));
         CHECK(memcmp(g, glyph(35), 8) == 0);
     }
-    for (int i = 2 * 128; i < 4 * 128; i++) {
+    for (int i = 2 * 128; i < ROWS * 128; i++) {
         CHECK_INT(f[i], 0);
     }
 }
@@ -219,5 +231,5 @@ int main(void) {
     RUN_TEST(test_draw_string_clips);
     RUN_TEST(test_draw_string_2x);
     RUN_TEST(test_draw_string_2x_clips);
-    return test_report("ssd1306");
+    return test_report(SSD1306_HEIGHT == 32 ? "ssd1306" : "ssd1306 (SSD1306_HEIGHT=64)");
 }
