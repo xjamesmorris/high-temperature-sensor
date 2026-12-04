@@ -1,0 +1,149 @@
+# Copyright (C) 2026 James Morris <jmorris@namei.org>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# On every push and pull request: run the host tests (test/) and build the
+# firmware with the same Pico SDK and toolchain as the VS Code extension
+
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: tests (${{ matrix.os }} ${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # AddressSanitizer works on Linux. On the Mac it can hang at
+          # startup (see test/Makefile), so that job keeps the default UBSan.
+          - os: ubuntu-latest
+            cc: gcc
+            sanitize: -fsanitize=address,undefined
+          - os: ubuntu-latest
+            cc: clang
+            sanitize: -fsanitize=address,undefined
+          - os: macos-latest
+            cc: clang
+            sanitize: -fsanitize=undefined
+    env:
+      CC: ${{ matrix.cc }}
+      SANITIZE: ${{ matrix.sanitize }}
+      TEST_VERBOSE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compiler
+        run: $CC --version
+      - name: Build and run the tests
+        run: make -C test CC="$CC" SANITIZE="$SANITIZE"
+
+  firmware:
+    name: firmware (pico2, rp2350-riscv)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The versions the VS Code extension wrote into CMakeLists.txt. The
+      # first step fails if they differ. To move to new ones, update these,
+      # the SDK commit, and the downloads and their SHA-256s in "Install".
+      SDK_VERSION: 2.3.1
+      SDK_COMMIT: 079c6f39023649b154152db30f1d781e884879bc
+      TOOLCHAIN_VERSION: RISCV_PICO_2_3_1_0
+      PICOTOOL_VERSION: 2.3.1
+      # Where the extension gets them for these versions
+      TOOLS_URL: https://github.com/raspberrypi/pico-sdk-tools/releases/download/v2.3.1-0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the versions match CMakeLists.txt
+        run: |
+          check() {
+              got=$(sed -n "s/^set($1 \(.*\))\$/\1/p" CMakeLists.txt)
+              if [ "$got" != "$2" ]; then
+                  echo "::error file=CMakeLists.txt::$1 is '$got' but CI installs '$2': update .github/workflows/ci.yml"
+                  exit 1
+              fi
+          }
+          check sdkVersion "$SDK_VERSION"
+          check toolchainVersion "$TOOLCHAIN_VERSION"
+          check picotoolVersion "$PICOTOOL_VERSION"
+
+      # Laid out as the extension does, under ~/.pico-sdk
+      - name: Install the Pico SDK, toolchain, pioasm and picotool
+        run: |
+          P=$HOME/.pico-sdk
+          fetch() {   # file sha256 directory
+              curl -fsSL --retry 3 -o "$RUNNER_TEMP/$1" "$TOOLS_URL/$1"
+              echo "$2  $RUNNER_TEMP/$1" | sha256sum -c --quiet -
+              mkdir -p "$3"
+              tar xzf "$RUNNER_TEMP/$1" -C "$3"
+              rm "$RUNNER_TEMP/$1"
+          }
+          fetch riscv-toolchain-16-x86_64-lin.tar.gz \
+              fc36f1b37f99de54a358115443638023de34e15fe199e718e50cca4d212e7e9f \
+              "$P/toolchain/$TOOLCHAIN_VERSION"
+          fetch pico-sdk-tools-2.3.1-x86_64-lin.tar.gz \
+              39758f147a8e615f8c77586ce3c85a25c6728910a86612eea184fc86eb606992 \
+              "$P/tools/$SDK_VERSION"
+          fetch picotool-2.3.1-x86_64-lin.tar.gz \
+              878a1a1e7d8336b8be60300c7218f366d9790c0d3a211b181d6d172e80b1248e \
+              "$P/picotool/$PICOTOOL_VERSION"
+
+          sdk=$P/sdk/$SDK_VERSION
+          git clone -q --depth 1 --branch "$SDK_VERSION" \
+              https://github.com/raspberrypi/pico-sdk.git "$sdk"
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$SDK_COMMIT"
+          # The only submodule a Pico 2 build uses (for USB stdio)
+          git -C "$sdk" submodule update -q --init --depth 1 lib/tinyusb
+
+          # ninja, and libusb for the prebuilt picotool, if the runner
+          # doesn't have them
+          pkgs=()
+          command -v ninja >/dev/null || pkgs+=(ninja-build)
+          ldconfig -p | grep 'libusb-1\.0\.so\.0 ' >/dev/null || pkgs+=(libusb-1.0-0)
+          if [ ${#pkgs[@]} -gt 0 ]; then
+              sudo apt-get update -q
+              sudo apt-get install -y -q --no-install-recommends "${pkgs[@]}"
+          fi
+
+      # The variables the extension's pico-vscode.cmake would set
+      - name: Build
+        run: |
+          P=$HOME/.pico-sdk
+          cmake -S . -B build -G Ninja \
+              -DPICO_SDK_PATH="$P/sdk/$SDK_VERSION" \
+              -DPICO_TOOLCHAIN_PATH="$P/toolchain/$TOOLCHAIN_VERSION" \
+              -DPICO_PLATFORM=rp2350-riscv \
+              -Dpioasm_DIR="$P/tools/$SDK_VERSION/pioasm" \
+              -Dpicotool_DIR="$P/picotool/$PICOTOOL_VERSION/picotool"
+          ninja -C build | tee build.log
+          "$P/toolchain/$TOOLCHAIN_VERSION/bin/riscv32-pico-elf-size" build/ht-sensor.elf
+
+      - name: No warnings in this repository's sources
+        run: |
+          if grep -F "$GITHUB_WORKSPACE/" build.log | grep -E 'warning:'; then
+              echo "::error::the firmware build gave warnings"
+              exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ht-sensor-${{ github.sha }}
+          path: |
+            build/ht-sensor.uf2
+            build/ht-sensor.elf
+          if-no-files-found: error

@@ -98,9 +98,12 @@ The tests build with UBSan. Where AddressSanitizer works, add it with
 `make -C test SANITIZE=-fsanitize=address,undefined`; it hangs at startup with
 Apple clang 17. Set `TEST_VERBOSE=1` to see each test's name as it runs.
 
-GitHub Actions runs the tests on every push and pull request
-(`.github/workflows/tests.yml`): with gcc and clang on Linux, with
-AddressSanitizer added, and with clang on macOS.
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests on every push and
+pull request: with gcc and clang on Linux, with AddressSanitizer added, and
+with clang on macOS. It also builds the firmware with the same Pico SDK,
+toolchain and picotool as the VS Code extension, fails on any compiler warning
+in this repository's code, and keeps `ht-sensor.uf2` and `ht-sensor.elf` as a
+download on the run's page.
 
 ## Serial output
 
