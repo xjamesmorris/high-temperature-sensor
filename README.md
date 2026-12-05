@@ -21,13 +21,14 @@ Author: James Morris <jmorris@namei.org>
 - DFRobot Gravity CT1780 board with its K-type probe. The probe is rated
   0–800 °C. The amplifier board itself is only rated −40–125 °C, so keep it
   outside the oven.
-- Optional: an SSD1306 I2C OLED, either 128x32 such as the Adafruit PiOLED
-  (the default) or 128x64 such as the Elegoo 0.96" I2C OLED (see
-  [128x64 OLED](#128x64-oled)). Without one, the firmware runs serial-only.
+- Optional: an SSD1306 I2C OLED, either a 128x32 one such as the Adafruit
+  PiOLED (product 3527, the default build) or a 128x64 one such as the Elegoo
+  0.96" I2C OLED (see [128x64 OLED](#128x64-oled)). Without one, the firmware
+  runs serial-only.
 
 ### Wiring: Pico 2
 
-![Wiring diagram: the Pico 2's 3V3(OUT) pin 36 feeds both the CT1780's + and the OLED's VCC. CT1780 − goes to GND pin 38 and D to GP19 (pin 25). The OLED's GND goes to pin 8, SDA to GP4 (pin 6) and SCL to GP5 (pin 7).](docs/wiring.svg)
+![Wiring diagram: the Pico 2's 3V3(OUT) pin 36 feeds both the CT1780's + and the SSD1306 OLED's VCC. CT1780 − goes to GND pin 38 and D to GP19 (pin 25). The SSD1306 OLED's GND goes to pin 8, SDA to GP4 (pin 6) and SCL to GP5 (pin 7).](docs/wiring.svg)
 
 | Gravity CT1780 | Pico 2 |
 |---|---|
@@ -39,14 +40,17 @@ Author: James Morris <jmorris@namei.org>
 The Gravity connector's pins run `-`, `+`, `D`, and the wire colours are those of
 the cable that comes with the board.
 
-| OLED | Pico 2 |
+| SSD1306 OLED (128x32 or 128x64) | Pico 2 |
 |---|---|
 | SDA | GP4, pin 6 |
 | SCL | GP5, pin 7 |
 | VCC / GND | 3V3 / GND |
 
-OLED modules put these pins in different orders, so wire by the labels. The
-Elegoo 0.96" module's header reads `GND VCC SCL SDA`.
+SSD1306 modules put these pins in different orders, so wire by the labels. The
+Elegoo 0.96" 128x64 module's header reads `GND VCC SCL SDA`. The Adafruit
+PiOLED (128x32) has an unlabelled Raspberry Pi socket underneath: use its pins
+1 (3.3V), 3 (SDA), 5 (SCL) and 6 (GND), as in the
+[Feather M0 128x32 diagram](docs/wiring-feather-m0-128x32.svg).
 
 **1-Wire pull-up:** the Gravity board has its own, so don't add one. It is R2,
 next to the connector: 1 kΩ (marked `01B`) from `D` to `+`. DFRobot doesn't
@@ -57,7 +61,13 @@ If readings fall when the probe is heated, the thermocouple leads are reversed.
 
 ### Wiring: Feather M0
 
-![Wiring diagram: the Feather M0's 3V pin feeds both the CT1780's + and the OLED's VCC, and its GND pin both grounds. CT1780 D goes to pin 5. The OLED's SDA and SCL go to the Feather's SDA and SCL pins.](docs/wiring-feather-m0.svg)
+With a 128x32 SSD1306 OLED, the Adafruit PiOLED (the default build):
+
+![Wiring diagram: the Feather M0's 3V pin feeds both the CT1780's + and the PiOLED's socket pin 1 (3.3V), and its GND pin goes to the CT1780's − and socket pin 6. CT1780 D goes to pin 5. Socket pin 3 (SDA) goes to the Feather's SDA, and pin 5 (SCL) to SCL. Socket pins 2 and 4 (5V) stay unconnected.](docs/wiring-feather-m0-128x32.svg)
+
+With a 128x64 SSD1306 OLED, the Elegoo 0.96" (build with `OLED_HEIGHT=64`):
+
+![Wiring diagram: the Feather M0's 3V pin feeds both the CT1780's + and the Elegoo OLED's VCC, and its GND pin both grounds. CT1780 D goes to pin 5. The Elegoo's SCL and SDA go to the Feather's SCL and SDA pins.](docs/wiring-feather-m0-128x64.svg)
 
 Built on a breadboard: a Feather M0 WiFi with an Elegoo 0.96" 128x64 OLED,
 showing the probe at room temperature.
@@ -71,15 +81,24 @@ showing the probe at room temperature.
 | `D` (1-Wire data, white wire) | 5 |
 | thermocouple | red lead → `+RED`, blue lead → `BLUE-` |
 
-| OLED | Feather M0 |
-|---|---|
-| SDA | SDA (20) |
-| SCL | SCL (21) |
-| VCC / GND | 3V / GND |
+| Feather M0 | 128x32 SSD1306 (Adafruit PiOLED socket) | 128x64 SSD1306 (Elegoo 0.96") |
+|---|---|---|
+| 3V | pin 1 (3.3V) | VCC |
+| GND | pin 6 (GND) | GND |
+| SDA (20) | pin 3 (SDA) | SDA |
+| SCL (21) | pin 5 (SCL) | SCL |
+| (none) | pins 2 and 4 (5V): leave unconnected | |
 
-The Feather has no pull-ups on SDA and SCL. The firmware turns on the SAMD21's
-weak internal ones (~40 kΩ), like the Pico's. The pull-up on the Gravity
-board's `D` works the same on either board.
+The PiOLED's socket isn't labelled. With the display side up and the header
+above the screen, the row next to the screen is pins 1, 3, 5 from left to
+right, and the row at the board's edge is 2, 4, 6.
+
+The Feather has no pull-ups on SDA and SCL, and neither has the PiOLED (it
+relies on the Raspberry Pi's). The firmware turns on the SAMD21's weak internal
+ones (~40 kΩ), like the Pico's. That is weaker than I2C asks for, but usually
+works on short wires. If the console says `# OLED not responding`, add 4.7 kΩ
+from SDA to 3V and from SCL to 3V. The pull-up on the Gravity board's `D`
+works the same on either board.
 
 On the Feather M0 WiFi, the ATWINC1500 module uses pins 2, 4, 7, 8 and the SPI
 pins, so leave those free. The firmware doesn't touch them, and the module's
@@ -292,7 +311,7 @@ readings, so a flood of input can't stop the sampling.
 | `i` | Show the current interval. |
 | `?` or `help` | Reprint the banner and status, including the build and the last raw scratchpad bytes. |
 
-## OLED
+## SSD1306 OLED
 
 The OLED is set up 0.5 s after power-on: an SSD1306 sent its init sequence
 right away misses it on a cold start. If the display doesn't answer, the
