@@ -57,6 +57,8 @@ If readings fall when the probe is heated, the thermocouple leads are reversed.
 
 ### Wiring: Feather M0
 
+![Wiring diagram: the Feather M0's 3V pin feeds both the CT1780's + and the OLED's VCC, and its GND pin both grounds. CT1780 D goes to pin 5. The OLED's SDA and SCL go to the Feather's SDA and SCL pins.](docs/wiring-feather-m0.svg)
+
 | Gravity CT1780 | Feather M0 |
 |---|---|
 | `-` (GND, black wire) | GND |
