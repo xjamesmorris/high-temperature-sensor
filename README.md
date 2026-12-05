@@ -249,6 +249,12 @@ seconds,temp_c
 15,nan
 ```
 
+On a Feather M0 with the sensor and a 128x64 OLED, here is `?`, then `i 20`. A
+log line came due while `i 20` was being typed, so the half-typed command was
+shown again below it:
+
+![Serial console on a Feather M0: the ? status (build, 1-Wire on D5, OLED ok, the sensor's ROM code with the busy signal seen, and the last reading of 21.75 C), then the command i 20 interrupted by the log line 1100,21.75, then interval 20 s.](docs/console-feather-m0.png)
+
 - `seconds` counts whole seconds since power-on. Lines land on multiples of the
   interval.
 - `temp_c` is the thermocouple temperature, with 0.25 °C resolution. It reads
