@@ -1,8 +1,9 @@
 # ht-sensor
 
-A Raspberry Pi Pico 2 high-temperature probe display and serial logger, for
-3D-printing jobs like filament dryers, toaster-oven annealing and desiccant
-drying.
+A high-temperature probe display and serial logger, for 3D-printing jobs like
+filament dryers, toaster-oven annealing and desiccant drying. It runs on a
+Raspberry Pi Pico 2 or an Adafruit Feather M0 (the WiFi version included),
+and is set up so other boards can be added (see [Code layout](#code-layout)).
 
 It reads a DFRobot Gravity CT1780 1-Wire K-type thermocouple amplifier
 ([SEN0656](https://wiki.dfrobot.com/SEN0656)). The live temperature goes to a
@@ -13,7 +14,10 @@ Author: James Morris <jmorris@namei.org>
 
 ## Hardware
 
-- Raspberry Pi Pico 2 (RP2350). The default build targets its RISC-V cores.
+- A board, either:
+  - Raspberry Pi Pico 2 (RP2350). The default build targets its RISC-V cores.
+  - Adafruit Feather M0 (SAMD21), e.g. the Feather M0 WiFi (product 3010, or
+    3044 with stacking headers). The WiFi module isn't used.
 - DFRobot Gravity CT1780 board with its K-type probe. The probe is rated
   0–800 °C. The amplifier board itself is only rated −40–125 °C, so keep it
   outside the oven.
@@ -21,7 +25,7 @@ Author: James Morris <jmorris@namei.org>
   (the default) or 128x64 such as the Elegoo 0.96" I2C OLED (see
   [128x64 OLED](#128x64-oled)). Without one, the firmware runs serial-only.
 
-### Wiring
+### Wiring: Pico 2
 
 ![Wiring diagram: the Pico 2's 3V3(OUT) pin 36 feeds both the CT1780's + and the OLED's VCC. CT1780 − goes to GND pin 38 and D to GP19 (pin 25). The OLED's GND goes to pin 8, SDA to GP4 (pin 6) and SCL to GP5 (pin 7).](docs/wiring.svg)
 
@@ -51,7 +55,31 @@ document it. The firmware also enables the Pico's weak internal pull-up
 
 If readings fall when the probe is heated, the thermocouple leads are reversed.
 
-## Build and flash
+### Wiring: Feather M0
+
+| Gravity CT1780 | Feather M0 |
+|---|---|
+| `-` (GND, black wire) | GND |
+| `+` (VCC, red wire) | 3V. As on the Pico, not USB or BAT: those would put 5 V or the battery voltage on the data pin. |
+| `D` (1-Wire data, white wire) | 5 |
+| thermocouple | red lead → `+RED`, blue lead → `BLUE-` |
+
+| OLED | Feather M0 |
+|---|---|
+| SDA | SDA (20) |
+| SCL | SCL (21) |
+| VCC / GND | 3V / GND |
+
+The Feather has no pull-ups on SDA and SCL. The firmware turns on the SAMD21's
+weak internal ones (~40 kΩ), like the Pico's. The pull-up on the Gravity
+board's `D` works the same on either board.
+
+On the Feather M0 WiFi, the ATWINC1500 module uses pins 2, 4, 7, 8 and the SPI
+pins, so leave those free. The firmware doesn't touch them, and the module's
+enable pin (2) has a pull-down, so the module stays powered off. Pin 9 is
+the battery monitor and 13 the red LED, so avoid those too.
+
+## Build and flash: Pico 2
 
 With the Raspberry Pi Pico VS Code extension, open the folder and use
 *Compile Project* / *Run Project*. From a shell, using the extension's tools:
@@ -71,11 +99,11 @@ the file to the RP2350 drive, or run:
 
 Either way the firmware is written to flash, so it runs on every power-up.
 
-To see which build a Pico is running, type `?` on the serial console. Its
+To see which build a board is running, type `?` on the serial console. Its
 `# build:` line names the git commit the firmware was built from (with
-`-dirty` if the tree had uncommitted changes), the board and platform, the OLED
-size and the Pico SDK version. `picotool info -a` shows the commit too, under
-build attributes.
+`-dirty` if the tree had uncommitted changes), the board and chip, the OLED
+size, and the SDK or Arduino core. On a Pico, `picotool info -a` shows the
+commit too, under build attributes.
 
 ### 128x64 OLED
 
@@ -98,10 +126,66 @@ that off as well, so that only the BOOTSEL button can put the Pico into the
 bootloader, add `PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=0` to
 `target_compile_definitions` in `CMakeLists.txt`.
 
+## Build and flash: Feather M0
+
+The Feather build uses [arduino-cli](https://arduino.github.io/arduino-cli/),
+version 1.3 or later (the Arduino IDE 2 includes one, which the Makefile finds
+on a Mac):
+
+```sh
+make -C ports/arduino                   # 128x32 OLED
+make -C ports/arduino OLED_HEIGHT=64    # 128x64 OLED
+make -C ports/arduino upload PORT=/dev/cu.usbmodem1101 OLED_HEIGHT=64
+```
+
+The profile in `ports/arduino/ht-sensor/sketch.yaml` pins the Adafruit SAMD
+core, 1.7.17. The first build downloads it and its toolchain into
+arduino-cli's own data directory, separate from the cores the Arduino IDE has
+installed.
+
+To find the port, run `arduino-cli board list`. `upload` resets the Feather
+into its bootloader and flashes it with bossac. If it can't find the board,
+double-press the reset button: the red LED pulses while the bootloader waits.
+The firmware is written to flash, so it runs on every power-up.
+
+On an Apple silicon Mac, the core's tools (the compiler, ctags and bossac) are
+Intel builds, so they need Rosetta 2: `softwareupdate --install-rosetta`. They
+run natively on Linux, x86_64 or arm64.
+
+The `# build:` line on a Feather reads, for example:
+
+```
+# build: commit 1a2b3c4, feather_m0 samd21g18a, 128x64 OLED, Adafruit SAMD core 1.7.17
+```
+
+The 1200 baud reset that `upload` uses stays on, as with any Arduino board: a
+terminal that opens the port at 1200 baud resets the Feather into the
+bootloader.
+
+## Code layout
+
+- `src/`: everything the boards share. That is the console, logging and
+  screens (`app.c`), and the CT1780 and SSD1306 drivers. It also has a
+  bit-banged 1-Wire bus for boards without the Pico's PIO
+  (`onewire_bitbang.c`). For the Arduino build, this folder and
+  `library.properties` form the `ht-sensor` library.
+- `src/hal.h`: what each board provides. That is a clock, the console, a
+  watchdog, I2C for the OLED, the 1-Wire bus, and a few strings for the
+  status.
+- `ports/pico/`: the Pico 2 on the Pico SDK, with 1-Wire on PIO
+  (`lib/onewire_library/`). Built by `CMakeLists.txt`.
+- `ports/arduino/`: an Arduino sketch whose `hal_arduino.cpp` supports SAMD21
+  boards, with a profile for the Feather M0.
+
+A new kind of board needs its own implementation of `hal.h`. An Arduino board with a SAMD21 needs only
+a profile in `sketch.yaml`, and maybe a different `OW_PIN`. Another Arduino
+chip needs its own watchdog and pin code in `hal_arduino.cpp`.
+
 ## Tests
 
-The host tests build the firmware sources for your computer against a fake
-Pico SDK, so they run without a Pico. They need a C compiler and make:
+The host tests build the shared code and the Pico port for your computer
+against a fake Pico SDK, so they run without a board. They need a C compiler
+and make:
 
 ```sh
 make -C test
@@ -113,16 +197,22 @@ SSD1306 on the I2C bus, and a bit-level 1-Wire bus simulator
 (`test/owsim.c`). Its CT1780s can be unplugged, swapped, made to miss a
 command or given corrupted reads.
 
-- `test_onewire`: the 1-Wire library's reset, byte transfers and ROM search,
-  including the local out-of-bounds fix.
+- `test_onewire`: reset, byte transfers and the ROM search on the Pico's PIO
+  bus, including the PIO library's local out-of-bounds fix.
+- `test_onewire_bitbang`: the same on the bit-banged bus. A fake pin
+  (`test/fake_owpin.c`) checks every reset, slot and sample against the
+  1-Wire timing limits, and that interrupts are off where they must be.
 - `test_ct1780`: decoding across the whole temperature range, faults, the CRC
   and copy checks, a stuck bus, missed conversions and sensor swaps. It is
-  built a second time with `CT1780_CHECK_FAULT=0`.
-- `test_ssd1306`: the init sequence, frame transfers and text drawing.
+  built again with `CT1780_CHECK_FAULT=0`, and on the bit-banged bus.
+- `test_ssd1306`: the init sequence, frame transfers (whole, or split for a
+  bus with a transfer limit such as Arduino's Wire) and text drawing.
 - `test_main`: console commands and echo, log timing, status notices, the
-  OLED screens, and whole boots through `main()`.
+  OLED screens, and whole boots on the Pico port.
 
 `test_ssd1306` and `test_main` are built a second time for a 128x64 OLED.
+The Feather's own board code (`hal_arduino.cpp`) runs only on the board, so CI
+just builds it.
 
 The tests build with UBSan. Where AddressSanitizer works, add it with
 `make -C test SANITIZE=-fsanitize=address,undefined`; it hangs at startup with
@@ -131,14 +221,18 @@ Apple clang 17. Set `TEST_VERBOSE=1` to see each test's name as it runs.
 GitHub Actions (`.github/workflows/ci.yml`) runs the tests on every push and
 pull request: with gcc and clang on Linux, with AddressSanitizer added, and
 with clang on macOS. It also builds the firmware for both OLED heights with the
-same Pico SDK, toolchain and picotool as the VS Code extension, fails on any
-compiler warning in this repository's code, and keeps each build's
-`ht-sensor.uf2` and `ht-sensor.elf` as a download on the run's page.
+same Pico SDK, toolchain and picotool as the VS Code extension, and for the
+Feather M0 with arduino-cli and the pinned core. It fails on any compiler
+warning in this repository's code, and keeps the firmware files as
+downloads on the run's page: `ht-sensor.uf2` and `.elf` for the Pico,
+`ht-sensor.ino.bin`, `.hex` and `.elf` for the Feather.
 
 ## Serial output
 
-The console runs on USB (CDC) and on UART0 (GP0 TX / GP1 RX, 115200 8N1). At
-boot the firmware waits up to 3 s for a USB terminal, so the banner isn't lost.
+The console runs on USB (CDC) and on a UART at 115200 8N1: UART0 (GP0 TX /
+GP1 RX) on the Pico, Serial1 (pins 1 TX / 0 RX) on the Feather. USB only gets
+output while a terminal has the port open. At boot the firmware waits up to
+3 s for a USB terminal, so the banner isn't lost.
 
 ```
 # ht-sensor 0.1.0: DFRobot Gravity CT1780 K-type thermocouple logger
@@ -209,25 +303,29 @@ reading, a status takes its place:
 ## Watchdog
 
 The hardware watchdog is fed after every reading. If the sampling loop stops
-for 5 s, the Pico reboots, so the OLED can't sit on a stale temperature. The
-banner after such a reboot includes
+for 5 s, the board reboots, so the OLED can't sit on a stale temperature. The
+SAMD21's watchdog only has timeouts that are powers of two, so on the Feather
+it is the next one down, 4.1 s. The banner after such a reboot includes
 `# the last restart was the watchdog: the sampling loop had stalled`.
 
 ## Build-time options
 
-To change a default, add the define to `target_compile_definitions(ht-sensor ...)`
-in `CMakeLists.txt`:
+To change a default on the Pico, add the define to
+`target_compile_definitions(ht-sensor ...)` in `CMakeLists.txt`. On the
+Feather, pass it to make, e.g.
+`make -C ports/arduino EXTRA_DEFINES="-DOW_PIN=6 -DLOG_INTERVAL_S=10"`.
 
 | Define | Default | Meaning |
 |---|---|---|
 | `LOG_INTERVAL_S` | 5 | Log interval at boot, in seconds. |
-| `OW_GPIO` | 19 | GPIO for the 1-Wire data line. |
+| `OW_GPIO` | 19 | Pico: GPIO for the 1-Wire data line. |
+| `OW_PIN` | 5 | Feather: Arduino pin for the 1-Wire data line. |
 | `BANNER_MS` | 3000 | How long the OLED banner stays up after boot. |
 | `OLED_I2C_BAUD` | 100000 | OLED I2C clock. |
 | `OLED_POWERUP_MS` | 500 | Time after boot before the OLED is set up. |
 | `OLED_REINIT_S` | 60 | How often the OLED init sequence is re-sent. |
 | `SSD1306_I2C_ADDR` | 0x3C | OLED I2C address. |
-| `WATCHDOG_MS` | 5000 | Watchdog timeout (up to 16777 on the RP2350). |
+| `WATCHDOG_MS` | 5000 | Watchdog timeout: up to 16777 on the RP2350. The SAMD21 rounds it down to a power-of-two timeout, 1/128 s to 16 s. |
 | `CT1780_CHECK_FAULT` | 1 | Treat the scratchpad fault flag as a probe fault. |
 
 ## CT1780 notes
@@ -277,5 +375,5 @@ GPL:
   (BSD-3-Clause, © 2023 mjcross). It has one local fix: a search error no longer
   writes outside the results array.
 - `src/ssd1306.*` and `src/ssd1306_font.h`: adapted from the pico-examples
-  SSD1306 example (BSD-3-Clause, © Raspberry Pi). The changes add a few glyphs
-  and double-size text.
+  SSD1306 example (BSD-3-Clause, © Raspberry Pi). The changes add a few glyphs,
+  double-size text, and frame transfers split to fit the I2C bus.

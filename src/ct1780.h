@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Driver for the CT1780 1-Wire K-type thermocouple converter, as used on the
-// DFRobot Gravity SEN0656 board, on top of the pico-examples PIO 1-Wire
-// library.
+// DFRobot Gravity SEN0656 board, on any 1-Wire bus (onewire.h).
 //
 // The CT1780 has no public datasheet. The protocol here follows DFRobot's
 // Arduino library (github.com/DFRobot/DFRobot_CT1780):
@@ -30,8 +29,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "hardware/pio.h"
-#include "onewire_library.h"
+#include "onewire.h"
 
 #define CT1780_FAMILY_CODE 0x3B
 #define CT1780_SCRATCHPAD_LEN 9
@@ -50,7 +48,7 @@ typedef enum {
 } ct1780_status_t;
 
 typedef struct {
-    OW ow;
+    onewire_t *ow;
     bool found;     // rom holds the address of a CT1780 on the bus
     uint64_t rom;   // 64-bit ROM code, family code in the low byte
     bool busy_seen; // this sensor has signalled busy during a conversion
@@ -64,10 +62,8 @@ typedef struct {
     uint8_t scratchpad[CT1780_SCRATCHPAD_LEN]; // raw bytes, for debugging
 } ct1780_reading_t;
 
-// Load the 1-Wire PIO program, claim a state machine and look for a sensor.
-// Returns false only if the PIO resources couldn't be claimed; whether a
-// sensor was found is in dev->found.
-bool ct1780_init(ct1780_t *dev, PIO pio, uint gpio);
+// Use the bus ow and look for a sensor on it. Returns dev->found.
+bool ct1780_init(ct1780_t *dev, onewire_t *ow);
 
 // Search the bus and remember the first CT1780 found. Returns dev->found.
 bool ct1780_find(ct1780_t *dev);

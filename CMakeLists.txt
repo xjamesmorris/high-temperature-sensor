@@ -19,7 +19,11 @@ cmake_minimum_required(VERSION 3.13)
 # Pull in SDK (must be before project)
 include(pico_sdk_import.cmake)
 
-project(ht_sensor VERSION 0.1.0 LANGUAGES C CXX ASM)
+# The version is in src/version.h, shared with the other ports
+file(STRINGS src/version.h HT_VERSION_LINE REGEX "define HT_SENSOR_VERSION ")
+string(REGEX REPLACE ".*\"(.*)\".*" "\\1" HT_VERSION "${HT_VERSION_LINE}")
+
+project(ht_sensor VERSION ${HT_VERSION} LANGUAGES C CXX ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -42,18 +46,22 @@ pico_sdk_init()
 
 add_subdirectory(lib/onewire_library)
 
-add_executable(ht-sensor
-    src/main.c
+# The portable firmware (src/) and the Pico board support (ports/pico/)
+set(HT_SOURCES
+    src/app.c
     src/ct1780.c
     src/ssd1306.c
+    ports/pico/main.c
+    ports/pico/hal_pico.c
+    ports/pico/onewire_pio.c
     )
+add_executable(ht-sensor ${HT_SOURCES})
+target_include_directories(ht-sensor PRIVATE src ports/pico)
 
 # Extra warnings for our own sources only (not the SDK or copied library)
-set_source_files_properties(src/main.c src/ct1780.c src/ssd1306.c
-    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+set_source_files_properties(${HT_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
 target_compile_definitions(ht-sensor PRIVATE
-    HT_SENSOR_VERSION="${PROJECT_VERSION}"
     SSD1306_HEIGHT=${OLED_HEIGHT}
     # Don't reboot into BOOTSEL when a host opens the USB serial port at 1200
     # baud (easy to trigger by accident). picotool's reset over its vendor

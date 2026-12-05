@@ -34,11 +34,17 @@ extern bool fake_pio_full;          // no room for the 1-Wire program
 #define FAKE_OLED_FRAME_LEN (SSD1306_WIDTH * SSD1306_HEIGHT / 8)
 extern bool fake_oled_present;      // the OLED acknowledges its address
 extern int fake_i2c_fail_after;     // fail writes after this many more (-1 = never)
+extern size_t fake_i2c_max_write;   // longest transfer allowed (0 = no limit)
 extern uint8_t fake_oled_cmds[4096];// command bytes received, in order
 extern size_t fake_oled_ncmds;
 extern uint8_t fake_oled_frame[FAKE_OLED_FRAME_LEN];
-extern int fake_oled_frames;        // frames received
+extern int fake_oled_frames;        // whole frames received
+extern int fake_oled_data_writes;   // transfers of display data
 extern uint fake_i2c_baud;
+
+// One I2C write transfer to the fake bus: what the fake i2c_write_*() calls,
+// and an ssd1306_write_fn for testing the driver on its own
+bool fake_oled_i2c_write(uint8_t addr, const uint8_t *src, size_t len);
 
 // ---- watchdog ----
 extern bool fake_watchdog_caused_reboot;

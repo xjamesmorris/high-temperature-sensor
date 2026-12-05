@@ -1,2 +1,3 @@
 build/
 .DS_Store
+ports/arduino/ht-sensor/build_info.h

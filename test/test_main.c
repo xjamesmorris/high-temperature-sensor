@@ -1,19 +1,18 @@
 // Copyright (C) 2026 James Morris <jmorris@namei.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Tests for src/main.c: the console, logging, status notices, the OLED
-// screens, and a whole boot through main() on the simulated hardware.
+// Tests for src/app.c: the console, logging, status notices, the OLED
+// screens, and a whole boot through app_setup() and app_loop(), on the Pico
+// port (ports/pico) and the simulated hardware.
 //
-// main.c is #included so its static functions and state can be reached.
-// Its main() becomes ht_sensor_main(); the fake watchdog_update() longjmps
-// out of the endless loop after a set number of ticks.
+// app.c is #included so its static functions and state can be reached. The
+// fake watchdog_update() longjmps out of the endless loop after a set number
+// of ticks.
 
 #include <setjmp.h>
 #include <unistd.h>
 
-#define main ht_sensor_main
-#include "main.c"
-#undef main
+#include "app.c"
 
 #include "fake_sdk.h"
 #include "owsim.h"
@@ -26,6 +25,8 @@ static void reset_state(void) {
     fake_reset();
     owsim_clear();
     memset(&sensor, 0, sizeof(sensor));
+    ow_bus = NULL;
+    next_tick_ms = 0;
     announced_rom = 0;
     oled_ok = false;
     next_oled_init_s = 0;
@@ -97,10 +98,12 @@ static owsim_dev_t *plug_sensor(uint64_t serial, double temp_c) {
     return sim;
 }
 
-// What the firmware's own setup does before the main loop
+// What app_setup() does to the hardware before the main loop
 static void init_hardware(void) {
-    CHECK(ct1780_init(&sensor, pio0, OW_GPIO));
-    oled_bus_init();
+    ow_bus = hal_onewire_init();
+    CHECK(ow_bus != NULL);
+    ct1780_init(&sensor, ow_bus);
+    hal_i2c_init(OLED_I2C_BAUD);
     oled_ok = oled_try_init();
 }
 
@@ -111,8 +114,8 @@ static const char *run_tick(uint32_t t) {
     return capture_end();
 }
 
-// Run main() until watchdog_update() number `ticks`. Returns 1 if it got
-// there, 2 if it panicked.
+// Boot and run the main loop until watchdog_update() number `ticks`.
+// Returns 1 if it got there, 2 if it panicked.
 static int run_firmware(int ticks, const char **out) {
     static jmp_buf env;
     fake_exit = &env;
@@ -120,7 +123,10 @@ static int run_firmware(int ticks, const char **out) {
     capture_start();
     int how = setjmp(env);
     if (how == 0) {
-        ht_sensor_main();
+        app_setup();
+        while (true) {
+            app_loop();
+        }
     }
     *out = capture_end();
     fake_exit = NULL;
@@ -466,7 +472,7 @@ static void test_boot_without_pio(void) {
     fake_pio_full = true;
     const char *out;
     CHECK_INT(run_firmware(1, &out), 2);
-    CHECK_STR(fake_panic_msg, "ht-sensor: couldn't claim a PIO state machine for the 1-Wire bus");
+    CHECK_STR(fake_panic_msg, "ht-sensor: couldn't set up the 1-Wire bus");
 }
 
 static void test_sensor_notices(void) {
@@ -549,7 +555,7 @@ static void test_oled_reinit_interval(void) {
 }
 
 static void test_oled_banner(void) {
-    oled_bus_init();
+    hal_i2c_init(OLED_I2C_BAUD);
     oled_ok = oled_try_init();
     oled_banner();
     CHECK(frame_shows(fake_oled_frame, BANNER_ROW, "HT SENSOR", 1));
@@ -570,7 +576,7 @@ static void test_oled_banner(void) {
 }
 
 static void test_oled_fits_every_temperature(void) {
-    oled_bus_init();
+    hal_i2c_init(OLED_I2C_BAUD);
     oled_ok = oled_try_init();
     // Every reading the driver accepts must fit across the screen at double
     // size (8 characters); a longer one would draw nothing at all

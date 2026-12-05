@@ -1,23 +1,37 @@
 // Copyright (C) 2026 James Morris <jmorris@namei.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Tests for lib/onewire_library on the simulated bus: reset, byte transfer
-// and the ROM search, including the local out-of-bounds fix
+// Tests for the 1-Wire buses (onewire.h) on the simulated bus: reset, byte
+// transfer and the ROM search. Built twice:
+//   - as is, for the Pico's PIO bus (ports/pico/onewire_pio.c on
+//     lib/onewire_library), including the library's local out-of-bounds fix
+//   - with -DTEST_BITBANG, for src/onewire_bitbang.c, whose waveform the fake
+//     pin (fake_owpin.c) checks against the 1-Wire timing limits
 
 #include <stdlib.h>
-#include "onewire_library.h"
-#include "ow_rom.h"
+#include "onewire.h"
 #include "fake_sdk.h"
 #include "owsim.h"
 #include "test.h"
+#ifdef TEST_BITBANG
+#include "fake_owpin.h"
+#include "onewire_bitbang.h"
+#else
+#include "onewire_pio.h"
+#endif
 
-static OW ow;
+static onewire_t *ow;
 
 static void test_setup(void) {
     fake_reset();
     owsim_clear();
-    memset(&ow, 0, sizeof(ow));
-    CHECK(ow_init(&ow, pio0, 0, 19));
+#ifdef TEST_BITBANG
+    fake_owpin_reset();
+    ow = onewire_bitbang_bus();
+#else
+    ow = onewire_pio_init(pio0, 19);
+#endif
+    CHECK(ow != NULL);
 }
 
 // The order a search finds devices in: it takes the 0 branch first at each
@@ -54,37 +68,37 @@ static void test_crc8_reference_values(void) {
 }
 
 static void test_reset_presence(void) {
-    CHECK(!ow_reset(&ow));
+    CHECK(!onewire_reset(ow));
     owsim_dev_t *dev = owsim_add(owsim_rom(0x3B, 1));
-    CHECK(ow_reset(&ow));
+    CHECK(onewire_reset(ow));
     dev->present = false;
-    CHECK(!ow_reset(&ow));
+    CHECK(!onewire_reset(ow));
 }
 
 static void test_read_rom_bytes(void) {
     uint64_t rom = owsim_rom(0x3B, 0x123456789ABCull);
     owsim_add(rom);
-    CHECK(ow_reset(&ow));
-    ow_send(&ow, OW_READ_ROM);
+    CHECK(onewire_reset(ow));
+    onewire_write(ow, ONEWIRE_READ_ROM);
     uint64_t got = 0;
     for (int i = 0; i < 8; i++) {
-        got |= (uint64_t)ow_read(&ow) << (8 * i);
+        got |= (uint64_t)onewire_read(ow) << (8 * i);
     }
     CHECK(got == rom);
     // Past the end of what the device sends, the bus reads high
-    CHECK_INT(ow_read(&ow), 0xFF);
+    CHECK_INT(onewire_read(ow), 0xFF);
 }
 
 static void test_search_empty_bus(void) {
     uint64_t roms[4];
-    CHECK_INT(ow_romsearch(&ow, roms, 4, OW_SEARCH_ROM), 0);
+    CHECK_INT(onewire_search(ow, roms, 4), 0);
 }
 
 static void test_search_single_device(void) {
     uint64_t rom = owsim_rom(0x3B, 0xA5A5A5ull);
     owsim_add(rom);
     uint64_t roms[4] = {0};
-    CHECK_INT(ow_romsearch(&ow, roms, 4, OW_SEARCH_ROM), 1);
+    CHECK_INT(onewire_search(ow, roms, 4), 1);
     CHECK(roms[0] == rom);
 }
 
@@ -99,14 +113,14 @@ static void test_search_finds_all_in_order(void) {
     qsort(want, N, sizeof(want[0]), search_order);
 
     uint64_t roms[N + 4] = {0};
-    CHECK_INT(ow_romsearch(&ow, roms, N + 4, OW_SEARCH_ROM), N);
+    CHECK_INT(onewire_search(ow, roms, N + 4), N);
     for (int i = 0; i < N; i++) {
         CHECK(roms[i] == want[i]);
     }
     CHECK(roms[N] == 0);
 
     // maxdevs 0 means no limit; NULL just counts
-    CHECK_INT(ow_romsearch(&ow, NULL, 0, OW_SEARCH_ROM), N);
+    CHECK_INT(onewire_search(ow, NULL, 0), N);
 }
 
 static void test_search_stops_at_maxdevs(void) {
@@ -118,7 +132,7 @@ static void test_search_stops_at_maxdevs(void) {
     }
     qsort(want, N, sizeof(want[0]), search_order);
     uint64_t roms[3 + 1] = {0, 0, 0, 0x5A5A5A5A5A5A5A5Aull};
-    CHECK_INT(ow_romsearch(&ow, roms, 3, OW_SEARCH_ROM), 3);
+    CHECK_INT(onewire_search(ow, roms, 3), 3);
     for (int i = 0; i < 3; i++) {
         CHECK(roms[i] == want[i]);
     }
@@ -134,7 +148,7 @@ static void test_search_codes_differing_in_one_bit(void) {
     owsim_add(b);
     owsim_add(c);
     uint64_t roms[4] = {0};
-    CHECK_INT(ow_romsearch(&ow, roms, 4, OW_SEARCH_ROM), 3);
+    CHECK_INT(onewire_search(ow, roms, 4), 3);
     CHECK(roms[0] == a);
     CHECK(roms[1] == c);
     CHECK(roms[2] == b);
@@ -142,14 +156,15 @@ static void test_search_codes_differing_in_one_bit(void) {
 
 static void test_search_error_stays_in_bounds(void) {
     // A device that answers reset and then goes quiet makes the search read
-    // (1, 1). Upstream code then stored the ROM code at romcodes[-2].
+    // (1, 1). The upstream PIO library then stored the ROM code at
+    // romcodes[-2].
     owsim_dev_t *dev = owsim_add(owsim_rom(0x3B, 42));
     dev->mute = true;
     uint64_t guard[6];
     for (int i = 0; i < 6; i++) {
         guard[i] = 0xC0FFEEull + (uint64_t)i;
     }
-    CHECK_INT(ow_romsearch(&ow, &guard[2], 2, OW_SEARCH_ROM), -1);
+    CHECK_INT(onewire_search(ow, &guard[2], 2), -1);
     for (int i = 0; i < 6; i++) {
         CHECK(guard[i] == 0xC0FFEEull + (uint64_t)i);
     }
@@ -159,13 +174,33 @@ static void test_byte_mode_restored_after_search(void) {
     uint64_t rom = owsim_rom(0x3B, 77);
     owsim_add(rom);
     uint64_t roms[2];
-    CHECK_INT(ow_romsearch(&ow, roms, 2, OW_SEARCH_ROM), 1);
-    // A search runs the state machine 1 bit at a time; byte transfers must
-    // work again afterwards
-    CHECK(ow_reset(&ow));
-    ow_send(&ow, OW_READ_ROM);
-    CHECK_INT(ow_read(&ow), 0x3B);
+    CHECK_INT(onewire_search(ow, roms, 2), 1);
+    // The PIO search runs the state machine 1 bit at a time; byte transfers
+    // must work again afterwards
+    CHECK(onewire_reset(ow));
+    onewire_write(ow, ONEWIRE_READ_ROM);
+    CHECK_INT(onewire_read(ow), 0x3B);
 }
+
+#ifdef TEST_BITBANG
+static void test_bitbang_timing(void) {
+    // A byte is 8 slots of 65-70 us, with interrupts off for at most the
+    // 70 us from releasing a reset to sampling the presence pulse
+    uint64_t rom = owsim_rom(0x3B, 99);
+    owsim_add(rom);
+    CHECK(onewire_reset(ow));
+    CHECK_INT(fake_owpin_resets, 1);
+    uint64_t start = fake_time_us;
+    onewire_write(ow, ONEWIRE_READ_ROM);
+    CHECK_INT(fake_owpin_slots, 8);
+    CHECK(fake_time_us - start >= 8 * 65 && fake_time_us - start <= 8 * 70);
+    start = fake_time_us;
+    CHECK_INT(onewire_read(ow), 0x3B);
+    CHECK_INT(fake_owpin_slots, 16);
+    CHECK_INT(fake_time_us - start, 8 * 65);
+    CHECK(fake_owpin_max_irq_off_us > 0 && fake_owpin_max_irq_off_us <= 70);
+}
+#endif
 
 int main(void) {
     RUN_TEST(test_crc8_reference_values);
@@ -178,5 +213,10 @@ int main(void) {
     RUN_TEST(test_search_codes_differing_in_one_bit);
     RUN_TEST(test_search_error_stays_in_bounds);
     RUN_TEST(test_byte_mode_restored_after_search);
-    return test_report("onewire");
+#ifdef TEST_BITBANG
+    RUN_TEST(test_bitbang_timing);
+    return test_report("onewire (bit-banged)");
+#else
+    return test_report("onewire (PIO)");
+#endif
 }

@@ -11,19 +11,19 @@
 
 #define BUF_LEN (SSD1306_WIDTH * SSD1306_ROWS)
 
-// Stops a stuck bus from hanging the program
-#define TIMEOUT_PER_CHAR_US 1000
+// Control byte that starts a transfer of display data
+#define DATA_FOLLOWS 0x40
 
-static i2c_inst_t *oled_i2c;
+static ssd1306_write_fn oled_write;
+static size_t oled_max_write;
 
-// The frame buffer is preceded by the 0x40 control byte ("data follows") so
-// the whole frame can be sent in a single I2C transfer
-static uint8_t tx_buf[1 + BUF_LEN] = {0x40};
+// The frame buffer is preceded by a byte for the control byte, so the whole
+// frame can go in one I2C transfer where the bus allows it
+static uint8_t tx_buf[1 + BUF_LEN];
 static uint8_t *const framebuf = &tx_buf[1];
 
 static bool write_bytes(const uint8_t *src, size_t len) {
-    int n = i2c_write_timeout_per_char_us(oled_i2c, SSD1306_I2C_ADDR, src, len, false, TIMEOUT_PER_CHAR_US);
-    return n == (int)len;
+    return oled_write(SSD1306_I2C_ADDR, src, len);
 }
 
 static bool send_cmds(const uint8_t *cmds, size_t count) {
@@ -37,8 +37,9 @@ static bool send_cmds(const uint8_t *cmds, size_t count) {
     return true;
 }
 
-bool ssd1306_init(i2c_inst_t *i2c) {
-    oled_i2c = i2c;
+bool ssd1306_init(ssd1306_write_fn write, size_t max_write) {
+    oled_write = write;
+    oled_max_write = max_write;
 
     static const uint8_t cmds[] = {
         0xAE,                   // display off
@@ -128,5 +129,27 @@ bool ssd1306_show(void) {
         0x21, 0, SSD1306_WIDTH - 1, // column address range
         0x22, 0, SSD1306_ROWS - 1,  // page address range
     };
-    return send_cmds(cmds, sizeof(cmds)) && write_bytes(tx_buf, sizeof(tx_buf));
+    if (!send_cmds(cmds, sizeof(cmds))) {
+        return false;
+    }
+    // In as few transfers as the bus allows. Each starts with the control
+    // byte, written over the byte before its part of the frame buffer and
+    // put back afterwards. The display carries on from where the last one
+    // stopped.
+    if (oled_max_write < 2) {
+        return false; // no room for any data after the control byte
+    }
+    size_t chunk = oled_max_write - 1;
+    for (size_t off = 0; off < BUF_LEN; off += chunk) {
+        size_t len = BUF_LEN - off < chunk ? BUF_LEN - off : chunk;
+        uint8_t *start = &tx_buf[off];
+        uint8_t saved = *start;
+        *start = DATA_FOLLOWS;
+        bool ok = write_bytes(start, 1 + len);
+        *start = saved;
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
 }

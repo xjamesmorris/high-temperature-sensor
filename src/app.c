@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // ht-sensor: high-temperature probe display and serial logger for a
-// DFRobot Gravity CT1780 K-type thermocouple board on a Raspberry Pi Pico 2.
+// DFRobot Gravity CT1780 K-type thermocouple board. This is the part every
+// board shares; the board itself is behind hal.h.
 //
 // Shows a startup banner, then just the live temperature on an SSD1306
 // 128x32 or 128x64 OLED, and logs "seconds,temp_c" lines to the USB and UART
@@ -14,17 +15,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "pico/stdlib.h"
-#include "pico/binary_info.h"
-#include "hardware/i2c.h"
-#include "hardware/watchdog.h"
-#include "build_info.h"
+#include "app.h"
 #include "ct1780.h"
+#include "hal.h"
 #include "ssd1306.h"
-
-#ifndef HT_SENSOR_VERSION
-#define HT_SENSOR_VERSION "dev"
-#endif
+#include "version.h"
 
 // Default seconds between log lines; change at runtime with "i <secs>"
 #ifndef LOG_INTERVAL_S
@@ -33,21 +28,15 @@
 #define LOG_INTERVAL_MIN_S 1
 #define LOG_INTERVAL_MAX_S 3600
 
-// GPIO for the CT1780 1-Wire data line (the Gravity board's "D" pin):
-// GP19 is physical pin 25
-#ifndef OW_GPIO
-#define OW_GPIO 19
-#endif
-
 // How long the startup banner stays on the OLED, counted from boot
 #ifndef BANNER_MS
 #define BANNER_MS 3000
 #endif
 
 // I2C clock for the OLED. The PiOLED has no pull-up resistors on SDA/SCL (a
-// Raspberry Pi provides them), so this relies on the Pico's weak internal
-// pull-ups and runs at 100 kHz. With external 4.7k pull-ups to 3.3V it can be
-// raised to 400 kHz.
+// Raspberry Pi provides them), so this relies on the microcontroller's weak
+// internal pull-ups and runs at 100 kHz. With external 4.7k pull-ups to 3.3V
+// it can be raised to 400 kHz.
 #ifndef OLED_I2C_BAUD
 #define OLED_I2C_BAUD 100000
 #endif
@@ -64,7 +53,7 @@
 #define OLED_REINIT_S 60
 #endif
 
-// The hardware watchdog reboots the Pico if the sampling loop stops for this
+// The hardware watchdog reboots the board if the sampling loop stops for this
 // long, so the OLED can't sit on a stale temperature
 #ifndef WATCHDOG_MS
 #define WATCHDOG_MS 5000
@@ -74,20 +63,8 @@
 // flood of input can't keep the sampling loop from running
 #define CONSOLE_MAX_CHARS_PER_POLL 64
 
-bi_decl(bi_1pin_with_name(OW_GPIO, "CT1780 1-Wire data"));
-#if defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
-bi_decl(bi_2pins_with_func(PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C));
-#endif
-// The commit this was built from, and which display it is for, as
-// "picotool info" shows them
-bi_decl(bi_program_build_attribute("commit " HT_BUILD_COMMIT));
-#if SSD1306_HEIGHT == 64
-bi_decl(bi_program_feature("128x64 OLED"));
-#else
-bi_decl(bi_program_feature("128x32 OLED"));
-#endif
-
 static ct1780_t sensor;
+static onewire_t *ow_bus;               // NULL if it couldn't be set up
 static uint64_t announced_rom;          // sensor ROM last printed on the console
 static bool oled_ok;
 static uint32_t next_oled_init_s;       // periodic OLED re-init due at this second
@@ -101,6 +78,7 @@ static ct1780_status_t last_reading_status;
 
 static uint32_t log_interval_s = LOG_INTERVAL_S;
 static uint32_t next_log_s;             // log on the first tick at or after this
+static uint64_t next_tick_ms;           // when the main loop's next tick is due
 
 // The console command being typed. It's echoed on a line starting "# ", so a
 // captured log stays CSV.
@@ -109,7 +87,7 @@ static size_t cmd_len;
 static bool echo_open;                  // an echo line is out without its newline
 
 static uint64_t ms_since_boot(void) {
-    return time_us_64() / 1000;
+    return hal_time_us() / 1000;
 }
 
 static uint32_t seconds_since_boot(void) {
@@ -128,30 +106,9 @@ static void format_hms(char *buf, size_t len, uint32_t t) {
 
 // ---- OLED ----
 
-#if defined(i2c_default) && defined(PICO_DEFAULT_I2C_SDA_PIN) && defined(PICO_DEFAULT_I2C_SCL_PIN)
-#define HAVE_OLED_I2C 1
-#else
-#define HAVE_OLED_I2C 0
-#endif
-
-// Set up I2C for the OLED on the default pins (GP4 = SDA, GP5 = SCL on Pico 2)
-static void oled_bus_init(void) {
-#if HAVE_OLED_I2C
-    i2c_init(i2c_default, OLED_I2C_BAUD);
-    gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_I2C);
-    gpio_set_function(PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C);
-    gpio_pull_up(PICO_DEFAULT_I2C_SDA_PIN);
-    gpio_pull_up(PICO_DEFAULT_I2C_SCL_PIN);
-#endif
-}
-
 // Send the display its init sequence. Returns false if it didn't respond.
 static bool oled_try_init(void) {
-#if HAVE_OLED_I2C
-    return ssd1306_init(i2c_default);
-#else
-    return false;
-#endif
+    return ssd1306_init(hal_i2c_write, hal_i2c_max_write());
 }
 
 static void oled_center(int row, const char *str) {
@@ -217,7 +174,7 @@ static void echo_restore(void) {
         printf("# %.*s", (int)cmd_len, cmd_line);
         echo_open = true;
     }
-    stdio_flush();
+    hal_console_flush();
 }
 
 static void print_rom(uint64_t rom) {
@@ -241,12 +198,12 @@ static void print_status(void) {
 
     printf("# ht-sensor %s: DFRobot Gravity CT1780 K-type thermocouple logger\n",
            HT_SENSOR_VERSION);
-    printf("# build: commit %s, %s %s, %dx%d OLED, Pico SDK %s\n", HT_BUILD_COMMIT, PICO_BOARD,
-           PICO_PLATFORM_STRING, SSD1306_WIDTH, SSD1306_HEIGHT, PICO_SDK_VERSION_STRING);
+    printf("# build: commit %s, %s, %dx%d OLED, %s\n", hal_info.commit, hal_info.board,
+           SSD1306_WIDTH, SSD1306_HEIGHT, hal_info.sdk);
     if (watchdog_reset) {
         printf("# the last restart was the watchdog: the sampling loop had stalled\n");
     }
-    printf("# 1-Wire data on GP%d, OLED ", OW_GPIO);
+    printf("# 1-Wire data on %s, OLED ", hal_info.ow_pin);
     print_oled_state();
     if (sensor.found) {
         printf("# sensor ");
@@ -317,8 +274,8 @@ static void handle_command(char *line) {
 static void poll_serial(void) {
     bool any = false;
     for (int n = 0; n < CONSOLE_MAX_CHARS_PER_POLL; n++) {
-        int c = getchar_timeout_us(0);
-        if (c == PICO_ERROR_TIMEOUT) {
+        int c = hal_console_getchar();
+        if (c < 0) {
             break;
         }
         any = true;
@@ -346,7 +303,7 @@ static void poll_serial(void) {
         }
     }
     if (any) {
-        stdio_flush();
+        hal_console_flush();
     }
 }
 
@@ -354,7 +311,7 @@ static void poll_serial(void) {
 static void wait_until_ms(uint64_t when_ms) {
     while (ms_since_boot() < when_ms) {
         poll_serial();
-        sleep_ms(5);
+        hal_sleep_ms(5);
     }
 }
 
@@ -428,42 +385,48 @@ static void tick(uint32_t t) {
     }
 
     echo_restore();
-    watchdog_update();
+    hal_watchdog_feed();
 }
 
-int main(void) {
-    watchdog_reset = watchdog_enable_caused_reboot();
-    oled_bus_init();
-    bool ow_ok = ct1780_init(&sensor, pio0, OW_GPIO);
+void app_setup(void) {
+    watchdog_reset = hal_watchdog_caused_reboot();
+    hal_i2c_init(OLED_I2C_BAUD);
+    ow_bus = hal_onewire_init();
+    if (ow_bus != NULL) {
+        ct1780_init(&sensor, ow_bus);
+    }
 
-    // Give the OLED time to power up, then show the banner before
-    // stdio_init_all(), which can wait up to 3 s for a USB host
-    sleep_until(from_us_since_boot((uint64_t)OLED_POWERUP_MS * 1000));
+    // Give the OLED time to power up, then show the banner before starting
+    // the console, which can wait a few seconds for a USB host
+    uint64_t now_ms = ms_since_boot();
+    if (now_ms < OLED_POWERUP_MS) {
+        hal_sleep_ms((uint32_t)(OLED_POWERUP_MS - now_ms));
+    }
     oled_ok = oled_try_init();
     oled_banner();
 
-    stdio_init_all();
-    if (!ow_ok) {
-        panic("ht-sensor: couldn't claim a PIO state machine for the 1-Wire bus");
+    hal_console_init();
+    if (ow_bus == NULL) {
+        hal_panic("ht-sensor: couldn't set up the 1-Wire bus");
     }
     print_status();
     printf("seconds,temp_c\n");
 
     wait_until_ms(BANNER_MS);
 
-    // From here on a stalled sampling loop reboots the Pico (but not while
-    // halted in a debugger)
-    watchdog_enable(WATCHDOG_MS, true);
+    // From here on a stalled sampling loop reboots the board
+    hal_watchdog_enable(WATCHDOG_MS);
     next_oled_init_s = seconds_since_boot() + OLED_REINIT_S;
 
     // Sample once a second on whole seconds since boot; log lines land on
     // multiples of the interval (5, 10, 15, ... by default)
     next_log_s = next_log_after(seconds_since_boot());
-    uint64_t next_tick_ms = ms_since_boot();
-    while (true) {
-        wait_until_ms(next_tick_ms);
-        uint32_t t = (uint32_t)(ms_since_boot() / 1000);
-        next_tick_ms = (uint64_t)(t + 1) * 1000;
-        tick(t);
-    }
+    next_tick_ms = ms_since_boot();
+}
+
+void app_loop(void) {
+    wait_until_ms(next_tick_ms);
+    uint32_t t = (uint32_t)(ms_since_boot() / 1000);
+    next_tick_ms = (uint64_t)(t + 1) * 1000;
+    tick(t);
 }

@@ -12,7 +12,8 @@
 #define HT_SSD1306_H
 
 #include <stdbool.h>
-#include "hardware/i2c.h"
+#include <stddef.h>
+#include <stdint.h>
 
 #define SSD1306_WIDTH    128
 
@@ -32,9 +33,13 @@
 #define SSD1306_I2C_ADDR 0x3C
 #endif
 
-// Send the init sequence and turn the display on. The I2C instance and its
-// pins must already be set up. Returns false if the display doesn't respond.
-bool ssd1306_init(i2c_inst_t *i2c);
+// Writes len bytes to the I2C device at addr in one transfer; false on error
+typedef bool (*ssd1306_write_fn)(uint8_t addr, const uint8_t *src, size_t len);
+
+// Send the init sequence and turn the display on. Transfers go through write,
+// at most max_write bytes each, on an I2C bus that is already set up.
+// max_write must be at least 2. Returns false if the display doesn't respond.
+bool ssd1306_init(ssd1306_write_fn write, size_t max_write);
 
 // Clear the frame buffer
 void ssd1306_clear(void);

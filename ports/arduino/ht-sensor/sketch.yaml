@@ -1,0 +1,13 @@
+# Build profiles for arduino-cli: everything a build needs, at fixed versions.
+# The ht-sensor library is the top of the repository (library.properties, src/).
+profiles:
+  feather_m0:
+    notes: Adafruit Feather M0 and Feather M0 WiFi (SAMD21)
+    fqbn: adafruit:samd:adafruit_feather_m0
+    platforms:
+      - platform: adafruit:samd (1.7.17)
+        platform_index_url: https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+    libraries:
+      - dir: ../../..
+
+default_profile: feather_m0

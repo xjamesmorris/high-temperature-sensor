@@ -22,10 +22,13 @@ bool fake_gpio_pulled_up[FAKE_NUM_GPIOS];
 bool fake_pio_full;
 bool fake_oled_present;
 int fake_i2c_fail_after;
+size_t fake_i2c_max_write;
 uint8_t fake_oled_cmds[4096];
 size_t fake_oled_ncmds;
 uint8_t fake_oled_frame[FAKE_OLED_FRAME_LEN];
 int fake_oled_frames;
+int fake_oled_data_writes;
+static size_t oled_data_pos;            // where the next display data goes
 uint fake_i2c_baud;
 bool fake_watchdog_caused_reboot;
 uint32_t fake_watchdog_ms;
@@ -59,9 +62,12 @@ void fake_reset(void) {
     sm_claimed = false;
     fake_oled_present = true;
     fake_i2c_fail_after = -1;
+    fake_i2c_max_write = 0;
     fake_oled_ncmds = 0;
     memset(fake_oled_frame, 0, sizeof(fake_oled_frame));
     fake_oled_frames = 0;
+    fake_oled_data_writes = 0;
+    oled_data_pos = 0;
     fake_i2c_baud = 0;
     fake_watchdog_caused_reboot = false;
     fake_watchdog_ms = 0;
@@ -257,31 +263,53 @@ uint i2c_init(i2c_inst_t *i2c, uint baudrate) {
     return baudrate;
 }
 
-int i2c_write_timeout_per_char_us(i2c_inst_t *i2c, uint8_t addr, const uint8_t *src,
-                                  size_t len, bool nostop, uint timeout_per_char_us) {
-    (void)i2c;
-    (void)nostop;
-    (void)timeout_per_char_us;
+// Single commands (control byte 0x80) are recorded. Display data (control
+// byte 0x40) fills the frame from where the last data stopped; the column
+// address command (0x21) that starts ssd1306_show() goes back to the start.
+bool fake_oled_i2c_write(uint8_t addr, const uint8_t *src, size_t len) {
+    if (fake_i2c_max_write != 0 && len > fake_i2c_max_write) {
+        die("I2C write longer than the bus allows");
+    }
     if (fake_i2c_fail_after == 0) {
-        return PICO_ERROR_TIMEOUT;
+        return false;
     }
     if (fake_i2c_fail_after > 0) {
         fake_i2c_fail_after--;
     }
     if (!fake_oled_present || addr != 0x3C) {
-        return PICO_ERROR_GENERIC;
+        return false;
     }
     if (len == 2 && src[0] == 0x80) {
         if (fake_oled_ncmds < sizeof(fake_oled_cmds)) {
             fake_oled_cmds[fake_oled_ncmds++] = src[1];
         }
-    } else if (len == 1 + FAKE_OLED_FRAME_LEN && src[0] == 0x40) {
-        memcpy(fake_oled_frame, &src[1], FAKE_OLED_FRAME_LEN);
-        fake_oled_frames++;
+        if (src[1] == 0x21) {
+            oled_data_pos = 0;
+        }
+    } else if (len >= 2 && src[0] == 0x40) {
+        size_t n = len - 1;
+        if (oled_data_pos + n > FAKE_OLED_FRAME_LEN) {
+            die("more display data than a frame");
+        }
+        memcpy(&fake_oled_frame[oled_data_pos], &src[1], n);
+        oled_data_pos += n;
+        fake_oled_data_writes++;
+        if (oled_data_pos == FAKE_OLED_FRAME_LEN) {
+            fake_oled_frames++;
+            oled_data_pos = 0;
+        }
     } else {
         die("unexpected I2C write to the SSD1306");
     }
-    return (int)len;
+    return true;
+}
+
+int i2c_write_timeout_per_char_us(i2c_inst_t *i2c, uint8_t addr, const uint8_t *src,
+                                  size_t len, bool nostop, uint timeout_per_char_us) {
+    (void)i2c;
+    (void)nostop;
+    (void)timeout_per_char_us;
+    return fake_oled_i2c_write(addr, src, len) ? (int)len : PICO_ERROR_GENERIC;
 }
 
 // ---- watchdog ----

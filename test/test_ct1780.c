@@ -1,13 +1,20 @@
 // Copyright (C) 2026 James Morris <jmorris@namei.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Tests for src/ct1780.c, running through the real onewire library on the
-// simulated bus. Built twice: as is, and with -DCT1780_CHECK_FAULT=0.
+// Tests for src/ct1780.c on the simulated bus. Built three times: on the
+// Pico's PIO bus, the same with -DCT1780_CHECK_FAULT=0, and on the bit-banged
+// bus (-DTEST_BITBANG), its waveform checked by the fake pin (fake_owpin.c).
 
 #include "ct1780.h"
 #include "fake_sdk.h"
 #include "owsim.h"
 #include "test.h"
+#ifdef TEST_BITBANG
+#include "fake_owpin.h"
+#include "onewire_bitbang.h"
+#else
+#include "onewire_pio.h"
+#endif
 
 #ifndef CT1780_CHECK_FAULT
 #define CT1780_CHECK_FAULT 1
@@ -20,7 +27,24 @@ static ct1780_t dev;
 static void test_setup(void) {
     fake_reset();
     owsim_clear();
+#ifdef TEST_BITBANG
+    fake_owpin_reset();
+#endif
     memset(&dev, 0xA5, sizeof(dev)); // init must not rely on a zeroed struct
+}
+
+// Set up the bus and the driver, as the firmware does at boot. Returns
+// whether a sensor was found.
+static bool init(void) {
+#ifdef TEST_BITBANG
+    onewire_t *ow = onewire_bitbang_bus();
+#else
+    onewire_t *ow = onewire_pio_init(pio0, GPIO);
+#endif
+    CHECK(ow != NULL);
+    bool found = ct1780_init(&dev, ow);
+    CHECK(found == dev.found);
+    return found;
 }
 
 static owsim_dev_t *add_ct1780(uint64_t serial) {
@@ -38,11 +62,12 @@ static void test_reads_a_temperature(void) {
     owsim_dev_t *sim = add_ct1780(0x0102030405ull);
     owsim_set_reading(sim, 23.25, 21.5, false, 0, 5);
 
-    CHECK(ct1780_init(&dev, pio0, GPIO));
-    CHECK(dev.found);
+    CHECK(init());
     CHECK(dev.rom == sim->rom);
     CHECK(!dev.busy_seen);
+#ifndef TEST_BITBANG
     CHECK(fake_gpio_pulled_up[GPIO]);
+#endif
 
     uint64_t before = fake_time_us;
     ct1780_reading_t r;
@@ -60,7 +85,7 @@ static void test_reads_a_temperature(void) {
 
 static void test_temperature_decoding(void) {
     owsim_dev_t *sim = add_ct1780(1);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     // Every quarter degree from -270 to 1768 C, the driver's valid range
     for (int q = -270 * 4; q <= 1768 * 4; q++) {
         ct1780_reading_t r;
@@ -76,7 +101,7 @@ static void test_temperature_decoding(void) {
 
 static void test_cold_junction_and_dip_decoding(void) {
     owsim_dev_t *sim = add_ct1780(2);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     const double cjs[] = {-55.0, -5.0625, -0.0625, 0.0, 0.0625, 25.5, 127.9375};
     for (size_t i = 0; i < sizeof(cjs) / sizeof(cjs[0]); i++) {
         uint8_t dip = (uint8_t)(i * 2 + 1);
@@ -96,7 +121,7 @@ static void test_cold_junction_and_dip_decoding(void) {
 
 static void test_out_of_range(void) {
     owsim_dev_t *sim = add_ct1780(3);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     const double temps[] = {-270.25, -2048.0, 1768.25, 2047.75};
     for (size_t i = 0; i < sizeof(temps) / sizeof(temps[0]); i++) {
         ct1780_reading_t r;
@@ -107,7 +132,7 @@ static void test_out_of_range(void) {
 
 static void test_probe_fault(void) {
     owsim_dev_t *sim = add_ct1780(4);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     const uint8_t faults[] = {CT1780_FAULT_OPEN, CT1780_FAULT_SHORT_GND, CT1780_FAULT_SHORT_VCC};
     for (size_t i = 0; i < sizeof(faults) / sizeof(faults[0]); i++) {
         owsim_set_reading(sim, 2047.75, 22.0, true, faults[i], 0);
@@ -131,7 +156,7 @@ static void test_probe_fault(void) {
 }
 
 static void test_no_device(void) {
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     CHECK(!dev.found);
     ct1780_reading_t r;
     memset(&r, 0x5A, sizeof(r));
@@ -141,10 +166,12 @@ static void test_no_device(void) {
     CHECK_INT(ct1780_fetch(&dev, &r), CT1780_NO_DEVICE);
 }
 
+#ifndef TEST_BITBANG
 static void test_no_pio_room(void) {
     fake_pio_full = true;
-    CHECK(!ct1780_init(&dev, pio0, GPIO));
+    CHECK(onewire_pio_init(pio0, GPIO) == NULL);
 }
+#endif
 
 static void test_found_among_other_devices(void) {
     // DS18B20s (0x28) and a DS2401 (0x01) sort before a CT1780 (0x3B) in a
@@ -155,7 +182,7 @@ static void test_found_among_other_devices(void) {
     owsim_add(owsim_rom(0x01, 9));
     owsim_dev_t *sim = add_ct1780(5);
     owsim_set_reading(sim, 55.5, 20.0, false, 0, 0);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     CHECK(dev.found);
     CHECK(dev.rom == sim->rom);
     ct1780_reading_t r;
@@ -169,7 +196,7 @@ static void test_search_limit(void) {
         owsim_add(owsim_rom(0x28, 200 + (uint64_t)i));
     }
     owsim_dev_t *sim = add_ct1780(6);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     CHECK(dev.found);
     CHECK(dev.rom == sim->rom);
 
@@ -180,7 +207,7 @@ static void test_search_limit(void) {
 
 static void test_rom_with_bad_crc_ignored(void) {
     owsim_add(owsim_rom(CT1780_FAMILY_CODE, 7) ^ (1ull << 60));
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     CHECK(!dev.found);
 
     owsim_dev_t *good = add_ct1780(8);
@@ -190,7 +217,7 @@ static void test_rom_with_bad_crc_ignored(void) {
 
 static void test_scratchpad_crc_error(void) {
     owsim_dev_t *sim = add_ct1780(9);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     owsim_set_reading(sim, 42.0, 20.0, false, 0, 0);
     sim->next[8] ^= 0x01;
     ct1780_reading_t r;
@@ -205,7 +232,7 @@ static void test_scratchpad_crc_error(void) {
 
 static void test_copies_must_match(void) {
     owsim_dev_t *sim = add_ct1780(10);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     owsim_set_reading(sim, 42.0, 20.0, false, 0, 0);
 
     // A corrupted copy that still has a valid CRC: either read
@@ -225,7 +252,7 @@ static void test_copies_must_match(void) {
 
 static void test_stuck_low_bus(void) {
     add_ct1780(11);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     CHECK_INT(ct1780_start(&dev), CT1780_OK);
 
     // A bus held low reads as all zeros, which passes the CRC check
@@ -242,7 +269,7 @@ static void test_stuck_low_bus(void) {
 
 static void test_unplugged(void) {
     owsim_dev_t *sim = add_ct1780(12);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
 
     // Unplugged between start and fetch
     CHECK_INT(ct1780_start(&dev), CT1780_OK);
@@ -261,7 +288,7 @@ static void test_unplugged(void) {
 
 static void test_missed_convert_detected(void) {
     owsim_dev_t *sim = add_ct1780(13);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     ct1780_reading_t r;
     CHECK_INT(read_with(sim, 30.0, &r), CT1780_OK);
     CHECK(dev.busy_seen);
@@ -280,7 +307,7 @@ static void test_missed_convert_detected(void) {
 static void test_sensor_without_busy_signal(void) {
     owsim_dev_t *sim = add_ct1780(14);
     sim->signals_busy = false;
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     ct1780_reading_t r;
     CHECK_INT(read_with(sim, 30.0, &r), CT1780_OK);
     CHECK(!dev.busy_seen);
@@ -292,7 +319,7 @@ static void test_sensor_without_busy_signal(void) {
 
 static void test_swapped_sensor_learned_afresh(void) {
     owsim_dev_t *a = add_ct1780(15);
-    CHECK(ct1780_init(&dev, pio0, GPIO));
+    init();
     ct1780_reading_t r;
     CHECK_INT(read_with(a, 30.0, &r), CT1780_OK);
     CHECK(dev.busy_seen);
@@ -332,7 +359,9 @@ int main(void) {
     RUN_TEST(test_out_of_range);
     RUN_TEST(test_probe_fault);
     RUN_TEST(test_no_device);
+#ifndef TEST_BITBANG
     RUN_TEST(test_no_pio_room);
+#endif
     RUN_TEST(test_found_among_other_devices);
     RUN_TEST(test_search_limit);
     RUN_TEST(test_rom_with_bad_crc_ignored);
@@ -344,5 +373,9 @@ int main(void) {
     RUN_TEST(test_sensor_without_busy_signal);
     RUN_TEST(test_swapped_sensor_learned_afresh);
     RUN_TEST(test_status_strings);
+#ifdef TEST_BITBANG
+    return test_report("ct1780 (bit-banged bus)");
+#else
     return test_report(CT1780_CHECK_FAULT ? "ct1780" : "ct1780 (CT1780_CHECK_FAULT=0)");
+#endif
 }

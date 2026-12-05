@@ -3,6 +3,7 @@
 //
 // Tests for src/ssd1306.c against a fake SSD1306 on the fake I2C bus
 
+#include <stdint.h>
 #include "ssd1306.h"
 #include "ssd1306_font.h"
 #include "fake_sdk.h"
@@ -62,7 +63,7 @@ static void test_font_table(void) {
 }
 
 static void test_init_sequence(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     const uint8_t want[] = {
         0xAE, 0x20, 0x00, 0x40, 0xA1, 0xA8, MUX_RATIO, 0xC8, 0xD3, 0x00, 0xDA, COM_PINS,
         0xD5, 0x80, 0xD9, 0xF1, 0xDB, 0x30, 0x81, 0xFF, 0xA4, 0xA6, 0x8D, 0x14,
@@ -74,16 +75,16 @@ static void test_init_sequence(void) {
 
 static void test_init_without_display(void) {
     fake_oled_present = false;
-    CHECK(!ssd1306_init(i2c0));
+    CHECK(!ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     // A write that times out mid-sequence fails it too
     fake_oled_present = true;
     fake_i2c_fail_after = 5;
-    CHECK(!ssd1306_init(i2c0));
+    CHECK(!ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     CHECK_INT(fake_oled_ncmds, 5);
 }
 
 static void test_show_sends_whole_frame(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     fake_oled_ncmds = 0;
     ssd1306_clear();
     CHECK(ssd1306_show());
@@ -91,14 +92,55 @@ static void test_show_sends_whole_frame(void) {
     CHECK_INT(fake_oled_ncmds, sizeof(want));
     CHECK(memcmp(fake_oled_cmds, want, sizeof(want)) == 0);
     CHECK_INT(fake_oled_frames, 1);
+    CHECK_INT(fake_oled_data_writes, 1); // in one transfer
 
     fake_oled_present = false;
     CHECK(!ssd1306_show());
     CHECK_INT(fake_oled_frames, 1);
 }
 
+// A bus with a transfer limit, e.g. the Arduino Wire library's 255 bytes: the
+// frame goes in several transfers, each with its own control byte, and
+// arrives intact
+static void test_show_in_parts(void) {
+    const size_t limits[] = {2, 17, 129, 255, 256, FAKE_OLED_FRAME_LEN, FAKE_OLED_FRAME_LEN + 1};
+    for (size_t i = 0; i < sizeof(limits) / sizeof(limits[0]); i++) {
+        size_t max = limits[i];
+        fake_reset();
+        fake_i2c_max_write = max;
+        CHECK(ssd1306_init(fake_oled_i2c_write, max));
+        ssd1306_clear();
+        ssd1306_draw_string(0, 0, "ABCDEFGHIJKLMNOP");
+        ssd1306_draw_string(8, ROWS - 1, "0123456789.-:^");
+        uint8_t want[FAKE_OLED_FRAME_LEN];
+        CHECK(ssd1306_show());
+        memcpy(want, fake_oled_frame, sizeof(want));
+        size_t chunk = max - 1;
+        CHECK_INT(fake_oled_data_writes, (FAKE_OLED_FRAME_LEN + chunk - 1) / chunk);
+        CHECK_INT(fake_oled_frames, 1);
+
+        // The same frame as sent in one transfer, and the frame buffer
+        // unchanged by the control bytes written into it: showing it again
+        // sends the same
+        fake_reset();
+        CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
+        CHECK(ssd1306_show());
+        CHECK(memcmp(fake_oled_frame, want, sizeof(want)) == 0);
+        CHECK(memcmp(&want[0], glyph(1), 8) == 0);
+        CHECK(memcmp(&want[(ROWS - 1) * 128 + 8], glyph(27), 8) == 0);
+    }
+
+    // A failure part way through fails the show
+    fake_reset();
+    fake_i2c_max_write = 129;
+    CHECK(ssd1306_init(fake_oled_i2c_write, 129));
+    fake_i2c_fail_after = 6 + 2; // the address commands, then two parts
+    CHECK(!ssd1306_show());
+    CHECK_INT(fake_oled_data_writes, 2);
+}
+
 static void test_draw_string_places_glyphs(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     ssd1306_clear();
     ssd1306_draw_string(0, 0, "A");
     ssd1306_draw_string(16, 2, "Z9");
@@ -113,7 +155,7 @@ static void test_draw_string_places_glyphs(void) {
 }
 
 static void test_character_mapping(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     ssd1306_clear();
     ssd1306_draw_string(0, 0, "abc");
     ssd1306_draw_string(0, 1, "ABC");
@@ -133,7 +175,7 @@ static void test_character_mapping(void) {
 }
 
 static void test_draw_string_clips(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     ssd1306_clear();
     // 17 characters from x=0: the 16 that fit are drawn, no more
     ssd1306_draw_string(0, 0, "88888888888888888");
@@ -181,7 +223,7 @@ static bool unstretch(const uint8_t *frame, int row, int x, uint8_t out[8]) {
 }
 
 static void test_draw_string_2x(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     ssd1306_clear();
     ssd1306_draw_string_2x(0, 1, "8.");
     const uint8_t *f = shown();
@@ -204,7 +246,7 @@ static void test_draw_string_2x(void) {
 }
 
 static void test_draw_string_2x_clips(void) {
-    CHECK(ssd1306_init(i2c0));
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
     ssd1306_clear();
     ssd1306_draw_string_2x(0, 0, "888888888"); // 9: one too many
     ssd1306_draw_string_2x(0, ROWS - 1, "8");   // needs one row too many
@@ -226,6 +268,7 @@ int main(void) {
     RUN_TEST(test_init_sequence);
     RUN_TEST(test_init_without_display);
     RUN_TEST(test_show_sends_whole_frame);
+    RUN_TEST(test_show_in_parts);
     RUN_TEST(test_draw_string_places_glyphs);
     RUN_TEST(test_character_mapping);
     RUN_TEST(test_draw_string_clips);

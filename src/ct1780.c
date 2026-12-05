@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <string.h>
-#include "pico/stdlib.h"
-#include "hardware/gpio.h"
 #include "ct1780.h"
-#include "ow_rom.h"
+#include "hal.h"
 
 #ifndef CT1780_CHECK_FAULT
 #define CT1780_CHECK_FAULT 1
@@ -40,26 +38,15 @@ static uint8_t crc8(const uint8_t *data, size_t len) {
     return crc;
 }
 
-bool ct1780_init(ct1780_t *dev, PIO pio, uint gpio) {
+bool ct1780_init(ct1780_t *dev, onewire_t *ow) {
     memset(dev, 0, sizeof(*dev));
-    if (!pio_can_add_program(pio, &onewire_program)) {
-        return false;
-    }
-    uint offset = pio_add_program(pio, &onewire_program);
-    if (!ow_init(&dev->ow, pio, offset, gpio)) {
-        return false;
-    }
-    // Replace the pad's default pull-down with the weak pull-up. That is too
-    // weak for the bus on its own; the Gravity CT1780 board has its own 1k
-    // pull-up (R2).
-    gpio_pull_up(gpio);
-    ct1780_find(dev);
-    return true;
+    dev->ow = ow;
+    return ct1780_find(dev);
 }
 
 bool ct1780_find(ct1780_t *dev) {
     uint64_t roms[MAX_DEVICES];
-    int n = ow_romsearch(&dev->ow, roms, MAX_DEVICES, OW_SEARCH_ROM);
+    int n = onewire_search(dev->ow, roms, MAX_DEVICES);
 
     dev->found = false;
     for (int i = 0; i < n; i++) {
@@ -81,12 +68,12 @@ bool ct1780_find(ct1780_t *dev) {
 
 // Reset the bus and address our sensor. Returns false if nothing answered.
 static bool select_device(ct1780_t *dev) {
-    if (!ow_reset(&dev->ow)) {
+    if (!onewire_reset(dev->ow)) {
         return false;
     }
-    ow_send(&dev->ow, OW_MATCH_ROM);
+    onewire_write(dev->ow, ONEWIRE_MATCH_ROM);
     for (int b = 0; b < 64; b += 8) {
-        ow_send(&dev->ow, (uint)(dev->rom >> b) & 0xff);
+        onewire_write(dev->ow, (uint8_t)(dev->rom >> b));
     }
     return true;
 }
@@ -95,9 +82,9 @@ static bool read_scratchpad(ct1780_t *dev, uint8_t *sp) {
     if (!select_device(dev)) {
         return false;
     }
-    ow_send(&dev->ow, CMD_READ_SCRATCHPAD);
+    onewire_write(dev->ow, CMD_READ_SCRATCHPAD);
     for (int i = 0; i < CT1780_SCRATCHPAD_LEN; i++) {
-        sp[i] = ow_read(&dev->ow);
+        sp[i] = onewire_read(dev->ow);
     }
     return true;
 }
@@ -119,12 +106,12 @@ ct1780_status_t ct1780_start(ct1780_t *dev) {
         dev->found = false;
         return CT1780_NO_DEVICE;
     }
-    ow_send(&dev->ow, CMD_CONVERT_T);
+    onewire_write(dev->ow, CMD_CONVERT_T);
 
     // Read slots: a converting MAX31850-style device answers 0, an idle bus
     // reads 1. A device that has shown it signals busy but doesn't now has
     // missed the command.
-    bool busy = ow_read(&dev->ow) != 0xff;
+    bool busy = onewire_read(dev->ow) != 0xff;
     if (busy) {
         dev->busy_seen = true;
     } else if (dev->busy_seen) {
@@ -140,7 +127,7 @@ ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out) {
         memset(out, 0, sizeof(*out));
         return status;
     }
-    sleep_ms(CT1780_CONVERSION_MS);
+    hal_sleep_ms(CT1780_CONVERSION_MS);
     return ct1780_fetch(dev, out);
 }
 
