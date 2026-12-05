@@ -59,6 +59,11 @@ If readings fall when the probe is heated, the thermocouple leads are reversed.
 
 ![Wiring diagram: the Feather M0's 3V pin feeds both the CT1780's + and the OLED's VCC, and its GND pin both grounds. CT1780 D goes to pin 5. The OLED's SDA and SCL go to the Feather's SDA and SCL pins.](docs/wiring-feather-m0.svg)
 
+Built on a breadboard: a Feather M0 WiFi with an Elegoo 0.96" 128x64 OLED,
+showing the probe at room temperature.
+
+![A Feather M0 WiFi on a breadboard, wired to an Elegoo 128x64 OLED that shows 21.8°C. Jumper wires run off to the CT1780 board, and the K-type probe lies in front.](docs/feather-m0-build.jpg)
+
 | Gravity CT1780 | Feather M0 |
 |---|---|
 | `-` (GND, black wire) | GND |
