@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="820" viewBox="0 0 1180 820" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="836" viewBox="0 0 1180 836" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">ht-sensor wiring: Feather M0 and a 128×64 SSD1306 OLED (Elegoo 0.96″)</title>
 <desc id="desc">Adafruit Feather M0 (or Feather M0 WiFi) wired to a DFRobot Gravity CT1780 thermocouple amplifier (minus to GND, + to 3V, D to pin 5; the board has its own pull-up on D) and an Elegoo 0.96 inch 128x64 SSD1306 I2C OLED, whose header reads GND, VCC, SCL, SDA: GND to GND, VCC to 3V, SCL to SCL, SDA to SDA.</desc>
-<rect x="0.5" y="0.5" width="1179" height="819" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="0.5" y="0.5" width="1179" height="835" rx="14" fill="#ffffff" stroke="#d0d7de"/>
 <text x="28.0" y="42.0" font-size="21" fill="#1b1f24" font-weight="bold" text-anchor="start" >ht-sensor wiring: Feather M0 and a 128×64 SSD1306 OLED (Elegoo 0.96″)</text>
 <text x="28.0" y="64.0" font-size="12.5" fill="#57606a" font-weight="normal" text-anchor="start" >Feather M0 or Feather M0 WiFi, top view, USB on the left. Build with OLED_HEIGHT=64.</text>
 <rect x="955" y="88" width="205" height="150" rx="12" fill="#fff4e6" stroke="#f08c00" stroke-width="2" stroke-dasharray="7 5"/>
@@ -180,7 +180,7 @@
 <circle cx="1126.0" cy="304.0" r="4.2" fill="#1c7ed6"/>
 <circle cx="420.2" cy="555" r="5.5" fill="#e03131" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="471.0" cy="580" r="5.5" fill="#212529" stroke="#ffffff" stroke-width="1.5"/>
-<rect x="690" y="612" width="470" height="190" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="690" y="612" width="470" height="206" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="708.0" y="637.0" font-size="14" fill="#1b1f24" font-weight="bold" text-anchor="start" >Connections</text>
 <path d="M708 658.0 H728" stroke="#212529" stroke-width="4.5" stroke-linecap="round"/>
 <text x="740.0" y="662.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >CT1780 −</text>
@@ -211,13 +211,14 @@
 <text x="740.0" y="785.0" font-size="11.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >Elegoo SDA</text>
 <text x="840.0" y="785.0" font-size="11.5" fill="#868e96" font-weight="normal" text-anchor="start" >→</text>
 <text x="862.0" y="785.0" font-size="11.5" fill="#343a40" font-weight="normal" text-anchor="start" >SDA (pin 20)</text>
-<rect x="18" y="612" width="652" height="190" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="18" y="612" width="652" height="206" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="34.0" y="636.0" font-size="13.5" fill="#1b1f24" font-weight="bold" text-anchor="start" >Notes</text>
 <text x="34.0" y="658.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• USB carries power and the serial console. The console is also on Serial1: pin 1 TX, pin 0 RX.</text>
 <text x="34.0" y="675.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Power the CT1780 from 3V, not USB or BAT: its own 1 kΩ pull-up (R2) ties D to +. Add none.</text>
 <text x="34.0" y="692.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• The Elegoo 0.96″ header reads GND, VCC, SCL, SDA. Other 128×64 modules differ: wire by the labels.</text>
 <text x="34.0" y="709.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Build the firmware with OLED_HEIGHT=64: the default build is for a 128×32 display.</text>
-<text x="34.0" y="726.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• The Feather has no I²C pull-ups: the firmware turns on the SAMD21's weak internal ones.</text>
-<text x="34.0" y="743.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• WiFi version: leave pins 2, 4, 7, 8 and SPI to the ATWINC1500 (it stays off). Avoid 9 and 13.</text>
-<text x="34.0" y="760.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Readings fall as the probe heats? Swap its leads.</text>
+<text x="34.0" y="726.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• The Elegoo needs no resistors: it worked here with none added. A module without its own I²C</text>
+<text x="34.0" y="743.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">   pull-ups needs 4.7 kΩ from SDA and SCL to 3V, as in the 128×32 PiOLED diagram.</text>
+<text x="34.0" y="760.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• WiFi version: leave pins 2, 4, 7, 8 and SPI to the ATWINC1500 (it stays off). Avoid 9 and 13.</text>
+<text x="34.0" y="777.0" font-size="10.5" fill="#343a40" font-weight="normal" text-anchor="start" xml:space="preserve">• Readings fall as the probe heats? Swap its leads.</text>
 </svg>

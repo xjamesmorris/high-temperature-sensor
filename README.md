@@ -24,7 +24,22 @@ Author: James Morris <jmorris@namei.org>
 - Optional: an SSD1306 I2C OLED, either a 128x32 one such as the Adafruit
   PiOLED (product 3527, the default build) or a 128x64 one such as the Elegoo
   0.96" I2C OLED (see [128x64 OLED](#128x64-oled)). Without one, the firmware
-  runs serial-only.
+  runs serial-only. The PiOLED also needs two 4.7 kΩ resistors as I2C
+  pull-ups.
+
+### Datasheets
+
+| Part | Chip | Datasheet |
+|---|---|---|
+| DFRobot Gravity CT1780 board (SEN0656) | Sensylink CT1780 | [Sensylink product page](https://en.sensylink.com/html/web//product/wdcgq/redianouxinhaotiaolixinpian/1788476412286590978.html); [PDF, distributor copy](https://www.weixiaoic.com/uploads/soft/20250603/1-2506031F32G57.pdf). Board: [DFRobot wiki](https://wiki.dfrobot.com/SEN0656) |
+| (register layout the CT1780 shares) | Analog Devices MAX31850 | [Product page](https://www.analog.com/en/products/max31850.html) |
+| Adafruit PiOLED (128x32) | Solomon Systech SSD1306 | [PDF](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf) |
+| | Univision UG-2832HSWEG02 panel | [PDF](https://cdn-shop.adafruit.com/datasheets/UG-2832HSWEG02.pdf) |
+| | Diodes APX803 reset supervisor | [Product page](https://diodes.com/part/view/APX803) |
+| Elegoo 0.96" OLED (128x64) | Solomon Systech SSD1306 | [PDF](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf) |
+
+Sensylink's site refused connections when this was written, so the CT1780
+PDF linked here is a distributor's copy of Sensylink's datasheet.
 
 ### Wiring: Pico 2
 
@@ -50,7 +65,8 @@ SSD1306 modules put these pins in different orders, so wire by the labels. The
 Elegoo 0.96" 128x64 module's header reads `GND VCC SCL SDA`. The Adafruit
 PiOLED (128x32) has an unlabelled Raspberry Pi socket underneath: use its pins
 1 (3.3V), 3 (SDA), 5 (SCL) and 6 (GND), as in the
-[Feather M0 128x32 diagram](docs/wiring-feather-m0-128x32.svg).
+[Feather M0 128x32 diagram](docs/wiring-feather-m0-128x32.svg). It has no I2C
+pull-ups, so add 4.7 kΩ from SDA and from SCL to 3V3.
 
 **1-Wire pull-up:** the Gravity board has its own, so don't add one. It is R2,
 next to the connector: 1 kΩ (marked `01B`) from `D` to `+`. DFRobot doesn't
@@ -88,17 +104,20 @@ showing the probe at room temperature.
 | SDA (20) | pin 3 (SDA) | SDA |
 | SCL (21) | pin 5 (SCL) | SCL |
 | (none) | pins 2 and 4 (5V): leave unconnected | |
+| 3V | 4.7 kΩ to SDA and 4.7 kΩ to SCL (pull-ups) | not needed |
 
 The PiOLED's socket isn't labelled. With the display side up and the header
-above the screen, the row next to the screen is pins 1, 3, 5 from left to
-right, and the row at the board's edge is 2, 4, 6.
+above the screen, pin 1 is the socket next to the mounting hole, on the screen
+side. That row is pins 1, 3, 5, and the row at the board's edge is 2, 4, 6.
 
 The Feather has no pull-ups on SDA and SCL, and neither has the PiOLED (it
-relies on the Raspberry Pi's). The firmware turns on the SAMD21's weak internal
-ones (~40 kΩ), like the Pico's. That is weaker than I2C asks for, but usually
-works on short wires. If the console says `# OLED not responding`, add 4.7 kΩ
-from SDA to 3V and from SCL to 3V. The pull-up on the Gravity board's `D`
-works the same on either board.
+relies on the Raspberry Pi's), so the PiOLED needs the two 4.7 kΩ resistors
+(2.2–10 kΩ works). The firmware also turns on the SAMD21's internal pull-ups
+(~40 kΩ), but on their own they are too weak: measured on a breadboard, SDA
+took about 1.3 µs just to read high, against I2C's 1 µs limit for a full edge,
+and the console said `# OLED not responding`. The Elegoo module worked with no
+resistors added. The pull-up on the Gravity board's `D` works the same on
+either board.
 
 On the Feather M0 WiFi, the ATWINC1500 module uses pins 2, 4, 7, 8 and the SPI
 pins, so leave those free. The firmware doesn't touch them, and the module's
@@ -362,9 +381,9 @@ Feather, pass it to make, e.g.
 
 ## CT1780 notes
 
-There is no public datasheet for the CT1780. The driver (`src/ct1780.c`)
-follows DFRobot's Arduino library,
-[DFRobot_CT1780](https://github.com/DFRobot/DFRobot_CT1780):
+The CT1780 is made by Sensylink (see [Datasheets](#datasheets)). The driver
+(`src/ct1780.c`) was written before the datasheet turned up, from DFRobot's
+Arduino library, [DFRobot_CT1780](https://github.com/DFRobot/DFRobot_CT1780):
 
 - Family code 0x3B.
 - Convert T (0x44), then wait 750 ms.
@@ -373,11 +392,19 @@ follows DFRobot's Arduino library,
 - The DIP switch address is in byte 4.
 
 That layout matches the MAX31850, so the driver also decodes the MAX31850's
-fault flags and cold-junction temperature. Those are **not yet verified on a
-real CT1780**. To check them, unplug the thermocouple: if the display shows
-`TC FAULT`, the fault flag works. If it keeps showing a temperature instead,
-build with `CT1780_CHECK_FAULT=0`. `?` prints the raw scratchpad for looking
-into this.
+fault flags and cold-junction temperature. The CT1780 datasheet confirms the
+same layout: a fault bit in byte 0 bit 0, the cold-junction temperature in
+bytes 2–3 (0.0625 °C steps) with open-circuit, short-to-GND and short-to-VDD
+bits in byte 2 bits 0–2, and the address pins in byte 4 (upper four bits read
+as 1). It also documents the busy signal: after Convert T the chip answers
+read slots with 0 until the conversion is done. The fault flags are **not yet
+tested on a real CT1780**. To check them, unplug the thermocouple: if the
+display shows `TC FAULT`, the fault flag works. If it keeps showing a
+temperature instead, build with `CT1780_CHECK_FAULT=0`. `?` prints the raw
+scratchpad for looking into this.
+
+The datasheet gives the conversion time as 72 ms typical and 100 ms at most.
+The driver still waits the 750 ms that DFRobot's library uses.
 
 On top of the vendor library's checks, the driver:
 
