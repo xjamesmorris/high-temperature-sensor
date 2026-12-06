@@ -5,6 +5,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "fake_sdk.h"
 #include "owsim.h"
 
 enum {
@@ -14,7 +15,7 @@ enum {
     S_MATCH,        // Match ROM: receiving 64 address bits
     S_FUNC_CMD,     // selected: receiving the function command
     S_TX,           // sending bytes (scratchpad or ROM)
-    S_CONVERTING,   // after Convert T until the next reset
+    S_CONVERTING,   // after Convert T: read slots show whether it's done
 };
 
 #define CMD_SEARCH_ROM      0xF0
@@ -97,6 +98,7 @@ owsim_dev_t *owsim_add(uint64_t rom) {
     memset(dev, 0, sizeof(*dev));
     dev->rom = rom;
     dev->present = true;
+    dev->conversion_ms = 72; // the datasheet's typical time
     owsim_set_reading(dev, 25.0, 25.0, false, 0, 0);
     memcpy(dev->scratchpad, dev->next, sizeof(dev->scratchpad));
     return dev;
@@ -134,7 +136,7 @@ static int device_output(const owsim_dev_t *dev) {
         }
         return 1;
     case S_CONVERTING:
-        return dev->signals_busy ? 0 : 1;
+        return dev->signals_busy && dev->converting ? 0 : 1;
     default:
         return 1;
     }
@@ -149,7 +151,8 @@ static void function_command(owsim_dev_t *dev, uint8_t cmd) {
             return;
         }
         dev->converts++;
-        memcpy(dev->scratchpad, dev->next, sizeof(dev->scratchpad));
+        dev->converting = true;
+        dev->done_us = fake_time_us + (uint64_t)dev->conversion_ms * 1000;
         dev->state = S_CONVERTING;
         return;
     case CMD_READ_SCRATCHPAD:
@@ -245,7 +248,19 @@ static void device_observe(owsim_dev_t *dev, int bus) {
     }
 }
 
+// A conversion finishes on the fake clock, whatever the bus is doing
+static void finish_conversions(void) {
+    for (int i = 0; i < num_devices; i++) {
+        owsim_dev_t *dev = &devices[i];
+        if (dev->converting && fake_time_us >= dev->done_us) {
+            memcpy(dev->scratchpad, dev->next, sizeof(dev->scratchpad));
+            dev->converting = false;
+        }
+    }
+}
+
 bool owsim_reset(void) {
+    finish_conversions();
     bool presence = owsim_stuck_low;
     for (int i = 0; i < num_devices; i++) {
         owsim_dev_t *dev = &devices[i];
@@ -264,6 +279,7 @@ int owsim_slot(int master_bit) {
     if (owsim_stuck_low) {
         return 0;
     }
+    finish_conversions();
     int bus = master_bit & 1;
     for (int i = 0; i < num_devices; i++) {
         if (on_bus(&devices[i])) {

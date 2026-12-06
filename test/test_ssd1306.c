@@ -198,10 +198,10 @@ static void test_draw_string_clips(void) {
     CHECK_INT(lit_bytes(f), 7);
 }
 
-// Undo the 2x stretch of one 16x16 character cell; false if it isn't an
-// exact 2x copy of some 8x8 glyph
-static bool unstretch(const uint8_t *frame, int row, int x, uint8_t out[8]) {
-    for (int col = 0; col < 8; col++) {
+// Undo the 2x stretch of ncols glyph columns (2 * ncols pixels) of a
+// character cell; false if it isn't an exact 2x copy
+static bool unstretch_cols(const uint8_t *frame, int row, int x, uint8_t out[8], int ncols) {
+    for (int col = 0; col < ncols; col++) {
         for (int rep = 0; rep < 2; rep++) {
             uint16_t big = (uint16_t)(frame[row * 128 + x + 2 * col + rep] |
                                       frame[(row + 1) * 128 + x + 2 * col + rep] << 8);
@@ -220,6 +220,11 @@ static bool unstretch(const uint8_t *frame, int row, int x, uint8_t out[8]) {
         }
     }
     return true;
+}
+
+// The same for a whole 16x16 cell, all 8 glyph columns
+static bool unstretch(const uint8_t *frame, int row, int x, uint8_t out[8]) {
+    return unstretch_cols(frame, row, x, out, 8);
 }
 
 static void test_draw_string_2x(void) {
@@ -263,6 +268,55 @@ static void test_draw_string_2x_clips(void) {
     }
 }
 
+static void test_draw_string_2x_condensed(void) {
+    CHECK_INT(ssd1306_width_2x_condensed(""), 0);
+    CHECK_INT(ssd1306_width_2x_condensed("H"), 14);
+    CHECK_INT(ssd1306_width_2x_condensed("H H"), 35);
+    CHECK_INT(ssd1306_width_2x_condensed("HT SENSOR"), 125);
+
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
+    ssd1306_clear();
+    ssd1306_draw_string_2x_condensed(1, 0, "HT SENSOR");
+    const uint8_t *f = shown();
+    // 15 pixels per letter, 6 for the space: font indexes of H T S E N S O R
+    static const struct { int x, index; } want[] = {
+        {1, 8}, {16, 20}, {37, 19}, {52, 5}, {67, 14}, {82, 19}, {97, 15}, {112, 18},
+    };
+    bool lit[128] = {false};
+    for (size_t i = 0; i < sizeof(want) / sizeof(want[0]); i++) {
+        uint8_t g[8];
+        CHECK(unstretch_cols(f, 0, want[i].x, g, 7));
+        CHECK(memcmp(g, glyph(want[i].index), 7) == 0);
+        for (int x = want[i].x; x < want[i].x + 14; x++) {
+            lit[x] = true;
+        }
+    }
+    // Gaps, the space and the margins blank; rows 2 on untouched
+    for (int x = 0; x < 128; x++) {
+        if (!lit[x]) {
+            CHECK_INT(f[x], 0);
+            CHECK_INT(f[128 + x], 0);
+        }
+    }
+    for (int i = 2 * 128; i < ROWS * 128; i++) {
+        CHECK_INT(f[i], 0);
+    }
+}
+
+static void test_draw_string_2x_condensed_clips(void) {
+    CHECK(ssd1306_init(fake_oled_i2c_write, SIZE_MAX));
+    ssd1306_clear();
+    ssd1306_draw_string_2x_condensed(0, 0, "HHHHHHHHH");   // 134 pixels
+    ssd1306_draw_string_2x_condensed(4, 0, "HT SENSOR");   // 125, from x=4
+    ssd1306_draw_string_2x_condensed(-1, 0, "H");
+    ssd1306_draw_string_2x_condensed(0, ROWS - 1, "H");    // needs one row too many
+    ssd1306_draw_string_2x_condensed(0, -1, "H");
+    const uint8_t *f = shown();
+    for (int i = 0; i < ROWS * 128; i++) {
+        CHECK_INT(f[i], 0);
+    }
+}
+
 int main(void) {
     RUN_TEST(test_font_table);
     RUN_TEST(test_init_sequence);
@@ -274,5 +328,7 @@ int main(void) {
     RUN_TEST(test_draw_string_clips);
     RUN_TEST(test_draw_string_2x);
     RUN_TEST(test_draw_string_2x_clips);
+    RUN_TEST(test_draw_string_2x_condensed);
+    RUN_TEST(test_draw_string_2x_condensed_clips);
     return test_report(SSD1306_HEIGHT == 32 ? "ssd1306" : "ssd1306 (SSD1306_HEIGHT=64)");
 }

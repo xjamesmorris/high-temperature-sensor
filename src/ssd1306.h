@@ -54,6 +54,15 @@ void ssd1306_draw_string(int x, int row, const char *str);
 // covering text rows row and row + 1. At most 8 characters fit across.
 void ssd1306_draw_string_2x(int x, int row, const char *str);
 
+// As ssd1306_draw_string_2x, but condensed so 9 characters fit across, e.g.
+// "HT SENSOR": each glyph's blank 8th column is left out, giving 15 pixels
+// per character (14, then a 1-pixel gap) and 6 per space. Draws nothing
+// unless all of str fits.
+void ssd1306_draw_string_2x_condensed(int x, int row, const char *str);
+
+// Width in pixels of str as ssd1306_draw_string_2x_condensed draws it
+int ssd1306_width_2x_condensed(const char *str);
+
 // Copy the frame buffer to the display. Returns false on an I2C error.
 bool ssd1306_show(void);
 

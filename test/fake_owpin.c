@@ -176,3 +176,7 @@ void owbb_irq_restore(uint32_t state) {
 void hal_sleep_ms(uint32_t ms) {
     fake_time_us += (uint64_t)ms * 1000;
 }
+
+uint64_t hal_time_us(void) {
+    return fake_time_us;
+}

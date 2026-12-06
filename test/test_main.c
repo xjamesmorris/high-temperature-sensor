@@ -204,17 +204,23 @@ static bool row_blank(const uint8_t *frame, int row) {
 
 // The build line, from test/fake/build_info.h and the fake SDK's defines
 #if SSD1306_HEIGHT == 64
-#define BUILD_LINE "# build: commit 0123abc-dirty, pico2 rp2350-riscv, 128x64 OLED, Pico SDK 2.3.1\n"
+#define BUILD_LINE "# build: commit 0123abc-dirty, pico2 rp2350-riscv, 128x64 SSD1306 OLED, Pico SDK 2.3.1\n"
 #else
-#define BUILD_LINE "# build: commit 0123abc-dirty, pico2 rp2350-riscv, 128x32 OLED, Pico SDK 2.3.1\n"
+#define BUILD_LINE "# build: commit 0123abc-dirty, pico2 rp2350-riscv, 128x32 SSD1306 OLED, Pico SDK 2.3.1\n"
+#endif
+
+// How the console names the display
+#if SSD1306_HEIGHT == 64
+#define OLED_NAME "128x64 SSD1306 OLED"
+#else
+#define OLED_NAME "128x32 SSD1306 OLED"
 #endif
 
 // Where the screens go: centred top to bottom
 #if SSD1306_HEIGHT == 64
-#define BANNER_ROW 2    // four lines in rows 2-5 of 8
 #define LIVE_ROW   3    // double size in rows 3-4 of 8
 #else
-#define BANNER_ROW 0
+#define BANNER_ROW 0    // four lines in rows 0-3
 #define LIVE_ROW   1
 #endif
 
@@ -332,8 +338,8 @@ static void test_help_shows_last_reading(void) {
     char want[64];
     rom_str(want, sizeof(want), sim->rom);
     CHECK_CONTAINS(out, want);
-    CHECK_CONTAINS(out, ", conversion busy signal seen\n");
-    CHECK_CONTAINS(out, "# 1-Wire data on GP19, OLED ok\n");
+    CHECK_CONTAINS(out, ", conversion busy signal seen, last conversion 75 ms\n");
+    CHECK_CONTAINS(out, "# 1-Wire data on GP19, " OLED_NAME " ok\n");
     CHECK_CONTAINS(out, "# last reading (ok): 21.50 C, cold junction 24.00 C, fault bits 0x0, "
                         "DIP address 3, scratchpad 58 01 00 18 F3 FF FF FF");
     CHECK_CONTAINS(out, "# uptime 1:02:03, logging every 5 s, columns: seconds,temp_c\n");
@@ -421,7 +427,7 @@ static void test_boot_and_log(void) {
     const char *banner = "# ht-sensor dev: DFRobot Gravity CT1780 K-type thermocouple logger\n"
                          BUILD_LINE;
     CHECK(strncmp(out, banner, strlen(banner)) == 0);
-    CHECK_CONTAINS(out, "# 1-Wire data on GP19, OLED ok\n");
+    CHECK_CONTAINS(out, "# 1-Wire data on GP19, " OLED_NAME " ok\n");
     CHECK_CONTAINS(out, ", conversion busy signal not seen yet\n");
     CHECK_CONTAINS(out, "# uptime 0:00:00, logging every 5 s, columns: seconds,temp_c\n");
     CHECK_NOT_CONTAINS(out, "watchdog");
@@ -455,7 +461,7 @@ static void test_boot_without_oled(void) {
     plug_sensor(5, 30.0);
     const char *out;
     CHECK_INT(run_firmware(3, &out), 1);
-    CHECK_CONTAINS(out, "# 1-Wire data on GP19, OLED not responding at I2C address 0x3c\n");
+    CHECK_CONTAINS(out, "# 1-Wire data on GP19, " OLED_NAME " not responding at I2C address 0x3c\n");
     // Retried every tick, but only reported when that changes
     CHECK_INT(count(out, "OLED not responding"), 1);
     CHECK_INT(fake_oled_frames, 0);
@@ -497,7 +503,7 @@ static void test_sensor_notices(void) {
     // the new one is announced
     a->present = false;
     owsim_dev_t *b = plug_sensor(7, -12.5);
-    CHECK_STR(run_tick(5), "# sensor: 1-Wire bus error (bad or inconsistent read, or missed command)\n"
+    CHECK_STR(run_tick(5), "# sensor: 1-Wire bus error (bad or inconsistent read, missed command, or conversion timeout)\n"
                            "5,nan\n");
     CHECK(live_screen_shows("BUS ERR"));
     char want[128], rom[32];
@@ -531,10 +537,10 @@ static void test_oled_comes_and_goes(void) {
 
     CHECK_STR(run_tick(1), "");
     fake_oled_present = true; // plugged in late
-    CHECK_STR(run_tick(2), "# OLED ok\n");
+    CHECK_STR(run_tick(2), "# " OLED_NAME " ok\n");
     CHECK(live_screen_shows("50.0^C"));
     fake_oled_present = false; // unplugged
-    CHECK_STR(run_tick(3), "# OLED not responding at I2C address 0x3c\n");
+    CHECK_STR(run_tick(3), "# " OLED_NAME " not responding at I2C address 0x3c\n");
     CHECK_STR(run_tick(4), "");
 }
 
@@ -554,6 +560,36 @@ static void test_oled_reinit_interval(void) {
     }
 }
 
+#if SSD1306_HEIGHT == 64
+// The title condensed at double size in rows 0-1 (the yellow band of a
+// two-colour module), the probe status double size in rows 3-4, the version
+// and log interval in row 6
+static void test_oled_banner(void) {
+    hal_i2c_init(OLED_I2C_BAUD);
+    oled_ok = oled_try_init();
+    oled_banner();
+    uint8_t title[2 * 128];
+    memcpy(title, fake_oled_frame, sizeof(title));
+    CHECK(frame_shows(fake_oled_frame, 3, "NO PROBE", 2));
+    CHECK(frame_shows(fake_oled_frame, 6, "VDEV  LOG 5S", 1));
+    CHECK(row_blank(fake_oled_frame, 2));
+    CHECK(row_blank(fake_oled_frame, 5));
+    CHECK(row_blank(fake_oled_frame, 7));
+
+    // The title is "HT SENSOR", centred (125 pixels wide, from x=1)
+    ssd1306_clear();
+    ssd1306_draw_string_2x_condensed(1, 0, "HT SENSOR");
+    CHECK(ssd1306_show());
+    CHECK(memcmp(title, fake_oled_frame, sizeof(title)) == 0);
+    CHECK(!row_blank(title, 0));
+
+    sensor.found = true;
+    log_interval_s = 3600;
+    oled_banner();
+    CHECK(frame_shows(fake_oled_frame, 3, "PROBE OK", 2));
+    CHECK(frame_shows(fake_oled_frame, 6, "VDEV  LOG 3600S", 1));
+}
+#else
 static void test_oled_banner(void) {
     hal_i2c_init(OLED_I2C_BAUD);
     oled_ok = oled_try_init();
@@ -574,6 +610,7 @@ static void test_oled_banner(void) {
     CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 2, "PROBE OK", 1));
     CHECK(frame_shows(fake_oled_frame, BANNER_ROW + 3, "LOG 3600S", 1));
 }
+#endif
 
 static void test_oled_fits_every_temperature(void) {
     hal_i2c_init(OLED_I2C_BAUD);

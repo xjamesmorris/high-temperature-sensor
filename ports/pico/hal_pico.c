@@ -36,9 +36,9 @@ bi_decl(bi_2pins_with_func(PICO_DEFAULT_I2C_SDA_PIN, PICO_DEFAULT_I2C_SCL_PIN, G
 // "picotool info" shows them
 bi_decl(bi_program_build_attribute("commit " HT_BUILD_COMMIT));
 #if SSD1306_HEIGHT == 64
-bi_decl(bi_program_feature("128x64 OLED"));
+bi_decl(bi_program_feature("128x64 SSD1306 OLED"));
 #else
-bi_decl(bi_program_feature("128x32 OLED"));
+bi_decl(bi_program_feature("128x32 SSD1306 OLED"));
 #endif
 
 const hal_info_t hal_info = {

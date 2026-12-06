@@ -158,8 +158,8 @@ the Elegoo 0.96" I2C OLED, set `OLED_HEIGHT` to 64: change it near the top of
 A value given with `-D` stays in the build directory until you give another.
 The screens are the same, centred top to bottom. If the text comes out striped
 or squashed, the height doesn't match the display. `picotool info` shows which
-display a UF2 or a connected Pico's firmware is for, as `features: 128x64 OLED`
-or `128x32 OLED`.
+display a UF2 or a connected Pico's firmware is for, as
+`features: 128x64 SSD1306 OLED` or `128x32 SSD1306 OLED`.
 
 The firmware looks for the OLED at I2C address 0x3C, the address most of these
 modules use. For one set to 0x3D, see `SSD1306_I2C_ADDR` below.
@@ -200,7 +200,7 @@ run natively on Linux, x86_64 or arm64.
 The `# build:` line on a Feather reads, for example:
 
 ```
-# build: commit 1a2b3c4, feather_m0 samd21g18a, 128x64 OLED, Adafruit SAMD core 1.7.17
+# build: commit 1a2b3c4, feather_m0 samd21g18a, 128x64 SSD1306 OLED, Adafruit SAMD core 1.7.17
 ```
 
 The 1200 baud reset that `upload` uses stays on, as with any Arduino board: a
@@ -281,8 +281,8 @@ output while a terminal has the port open. At boot the firmware waits up to
 
 ```
 # ht-sensor 0.1.0: DFRobot Gravity CT1780 K-type thermocouple logger
-# build: commit e01fd7a, pico2 rp2350-riscv, 128x32 OLED, Pico SDK 2.3.1
-# 1-Wire data on GP19, OLED ok
+# build: commit 1a2b3c4, pico2 rp2350-riscv, 128x32 SSD1306 OLED, Pico SDK 2.3.1
+# 1-Wire data on GP19, 128x32 SSD1306 OLED ok
 # sensor 3B:xx:xx:xx:xx:xx:xx:xx, conversion busy signal not seen yet
 # uptime 0:00:01, logging every 5 s, columns: seconds,temp_c
 # commands: 'i <secs>' sets the log interval (1-3600), '?' shows this status
@@ -335,19 +335,24 @@ readings, so a flood of input can't stop the sampling.
 The OLED is set up 0.5 s after power-on: an SSD1306 sent its init sequence
 right away misses it on a cold start. If the display doesn't answer, the
 firmware retries every second. This also brings back an OLED that was plugged in
-late or reconnected. The serial console reports `# OLED ok` or
-`# OLED not responding` whenever that changes.
+late or reconnected. The serial console reports, e.g.,
+`# 128x32 SSD1306 OLED ok` or `# 128x32 SSD1306 OLED not responding at I2C
+address 0x3c` whenever that changes.
 
 The init sequence is also re-sent every 60 s. An SSD1306 that resets on its
 own, e.g. after a brief power dip, still accepts writes but shows nothing, so
 this brings it back.
 
-The banner shows until 3 s after boot. After that the screen shows just the
+The banner shows until 3 s after boot: the name, version, whether the probe
+was found, and the log interval. On a 128x64 display the name is double size
+across the top 16 pixel rows, which are yellow on two-colour 0.96" modules,
+and the probe status is double size below it. After that the screen shows just the
 temperature, at double size, updated once a second. When there's no valid
 reading, a status takes its place:
 
 - `NO PROBE`: no CT1780 is answering.
-- `BUS ERR`: a bad or inconsistent read, a stuck bus, or a missed command.
+- `BUS ERR`: a bad or inconsistent read, a stuck bus, a missed command, or a
+  conversion that never finished.
 - `TC FAULT`: the converter flagged a thermocouple fault.
 - `RANGE`: the reading is out of range.
 
@@ -386,7 +391,8 @@ The CT1780 is made by Sensylink (see [Datasheets](#datasheets)). The driver
 Arduino library, [DFRobot_CT1780](https://github.com/DFRobot/DFRobot_CT1780):
 
 - Family code 0x3B.
-- Convert T (0x44), then wait 750 ms.
+- Convert T (0x44), then wait 750 ms. This driver asks the sensor when it's
+  done instead (see below).
 - Read the 9-byte scratchpad (0xBE), protected by CRC8.
 - Temperature is 14 bits × 0.25 °C in bytes 0–1.
 - The DIP switch address is in byte 4.
@@ -404,7 +410,11 @@ temperature instead, build with `CT1780_CHECK_FAULT=0`. `?` prints the raw
 scratchpad for looking into this.
 
 The datasheet gives the conversion time as 72 ms typical and 100 ms at most.
-The driver still waits the 750 ms that DFRobot's library uses.
+Rather than DFRobot's fixed 750 ms, the driver polls the busy signal every
+5 ms and reads the result as soon as the sensor says it's done, so a reading
+takes about 75 ms. `?` shows how long the last conversion took. A sensor that
+never signals busy gets the full 750 ms, and one still signalling busy after
+750 ms is reported as a bus error.
 
 On top of the vendor library's checks, the driver:
 
@@ -415,7 +425,7 @@ On top of the vendor library's checks, the driver:
   while converting. Once a sensor has been seen to do that, a Convert T with
   no busy response is a missed command, so the old reading isn't reported as
   new. `?` shows whether the busy signal has been seen. If it is never seen,
-  the CT1780 doesn't signal busy and this check stays off.
+  the CT1780 doesn't signal busy, and this check and the polling stay off.
 - Searches up to 16 1-Wire devices for a CT1780, so other sensors on the same
   bus don't hide it.
 

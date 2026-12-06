@@ -106,6 +106,41 @@ static uint16_t stretch_column(uint8_t bits) {
     return out;
 }
 
+#define CONDENSED_PITCH 15  // a 14-pixel glyph and a 1-pixel gap
+#define CONDENSED_SPACE 6
+
+int ssd1306_width_2x_condensed(const char *str) {
+    int w = 0;
+    for (; *str; str++) {
+        w += *str == ' ' ? CONDENSED_SPACE : CONDENSED_PITCH;
+    }
+    return w > 0 ? w - 1 : 0; // no gap after the last character
+}
+
+void ssd1306_draw_string_2x_condensed(int x, int row, const char *str) {
+    if (row < 0 || row + 1 >= SSD1306_ROWS || x < 0 ||
+            x + ssd1306_width_2x_condensed(str) > SSD1306_WIDTH) {
+        return;
+    }
+    uint8_t *top = &framebuf[row * SSD1306_WIDTH];
+    uint8_t *bottom = &framebuf[(row + 1) * SSD1306_WIDTH];
+    for (; *str; str++) {
+        if (*str == ' ') {
+            x += CONDENSED_SPACE;
+            continue;
+        }
+        const uint8_t *glyph = &font[font_index(*str) * 8];
+        for (int col = 0; col < 7; col++) { // column 7 is blank in every glyph
+            uint16_t big = stretch_column(glyph[col]);
+            for (int rep = 0; rep < 2; rep++) {
+                top[x + 2 * col + rep] = (uint8_t)(big & 0xff);
+                bottom[x + 2 * col + rep] = (uint8_t)(big >> 8);
+            }
+        }
+        x += CONDENSED_PITCH;
+    }
+}
+
 void ssd1306_draw_string_2x(int x, int row, const char *str) {
     if (row < 0 || row + 1 >= SSD1306_ROWS) {
         return;

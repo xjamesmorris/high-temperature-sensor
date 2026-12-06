@@ -72,7 +72,12 @@ static void test_reads_a_temperature(void) {
     uint64_t before = fake_time_us;
     ct1780_reading_t r;
     CHECK_INT(ct1780_read(&dev, &r), CT1780_OK);
-    CHECK(fake_time_us - before >= CT1780_CONVERSION_MS * 1000ull);
+    // Polled until done: the 72 ms conversion, plus at most one poll interval
+    // and the bus traffic. On the bit-banged bus the fake clock counts every
+    // slot, about 30 ms for the start, the polls and both scratchpad reads.
+    uint64_t took_us = fake_time_us - before;
+    CHECK(took_us >= sim->conversion_ms * 1000ull);
+    CHECK(took_us < (sim->conversion_ms + CT1780_POLL_MS + 35) * 1000ull);
     CHECK_DOUBLE(r.temp_c, 23.25);
     CHECK_DOUBLE(r.cold_junction_c, 21.5);
     CHECK_INT(r.fault, 0);
@@ -271,9 +276,11 @@ static void test_unplugged(void) {
     owsim_dev_t *sim = add_ct1780(12);
     init();
 
-    // Unplugged between start and fetch
+    // Unplugged between start and fetch: the released bus reads as done,
+    // then nothing answers the scratchpad read
     CHECK_INT(ct1780_start(&dev), CT1780_OK);
     sim->present = false;
+    CHECK(!ct1780_busy(&dev, CT1780_POLL_MS));
     ct1780_reading_t r;
     CHECK_INT(ct1780_fetch(&dev, &r), CT1780_NO_DEVICE);
     CHECK(!dev.found);
@@ -315,6 +322,72 @@ static void test_sensor_without_busy_signal(void) {
     sim->ignore_converts = 1;
     CHECK_INT(read_with(sim, 31.0, &r), CT1780_OK);
     CHECK_DOUBLE(r.temp_c, 30.0);
+}
+
+static void test_without_busy_signal_waits_the_full_time(void) {
+    owsim_dev_t *sim = add_ct1780(17);
+    sim->signals_busy = false;
+    init();
+    uint64_t before = fake_time_us;
+    ct1780_reading_t r;
+    CHECK_INT(read_with(sim, 33.5, &r), CT1780_OK);
+    CHECK(fake_time_us - before >= CT1780_CONVERSION_MS * 1000ull);
+    CHECK_DOUBLE(r.temp_c, 33.5);
+}
+
+static void test_slow_conversion_waited_for(void) {
+    owsim_dev_t *sim = add_ct1780(18);
+    sim->conversion_ms = 400; // slower than the datasheet's 100 ms
+    init();
+    ct1780_reading_t r;
+    CHECK_INT(read_with(sim, 34.0, &r), CT1780_OK);
+    CHECK_DOUBLE(r.temp_c, 34.0); // the new reading, not the old one
+    CHECK(dev.conv == CT1780_CONV_IDLE);
+}
+
+static void test_conversion_timeout(void) {
+    owsim_dev_t *sim = add_ct1780(19);
+    init();
+    ct1780_reading_t r;
+    CHECK_INT(read_with(sim, 30.0, &r), CT1780_OK);
+
+    // Signals busy for longer than CT1780_CONVERSION_MS
+    sim->conversion_ms = 2000;
+    uint64_t before = fake_time_us;
+    CHECK_INT(read_with(sim, 31.0, &r), CT1780_BUS_ERROR);
+    uint64_t took_us = fake_time_us - before;
+    CHECK(took_us >= CT1780_CONVERSION_MS * 1000ull);
+    CHECK(took_us < (CT1780_CONVERSION_MS + CT1780_POLL_MS + 5) * 1000ull);
+    CHECK(!dev.found);
+
+    // Back to normal: the sensor is found again and read
+    sim->conversion_ms = 72;
+    fake_time_us += 2000 * 1000; // the slow conversion has finished
+    CHECK_INT(read_with(sim, 32.0, &r), CT1780_OK);
+    CHECK_DOUBLE(r.temp_c, 32.0);
+}
+
+static void test_busy_without_a_conversion(void) {
+    owsim_dev_t *sim = add_ct1780(20);
+    init();
+    // Nothing started: not busy, and the bus isn't touched
+    CHECK(!ct1780_busy(&dev, 0));
+    // After a failed start, likewise
+    sim->present = false;
+    CHECK_INT(ct1780_start(&dev), CT1780_NO_DEVICE);
+    CHECK(!ct1780_busy(&dev, 0));
+
+    // A started conversion: busy until done, then done for good
+    sim->present = true;
+    CHECK_INT(ct1780_start(&dev), CT1780_OK);
+    CHECK(dev.conv == CT1780_CONV_POLLING);
+    CHECK(ct1780_busy(&dev, 0));
+    fake_time_us += 80 * 1000;
+    CHECK(!ct1780_busy(&dev, 80));
+    CHECK(dev.conv == CT1780_CONV_DONE);
+    CHECK(!ct1780_busy(&dev, 81));
+    ct1780_reading_t r;
+    CHECK_INT(ct1780_fetch(&dev, &r), CT1780_OK);
 }
 
 static void test_swapped_sensor_learned_afresh(void) {
@@ -371,6 +444,10 @@ int main(void) {
     RUN_TEST(test_unplugged);
     RUN_TEST(test_missed_convert_detected);
     RUN_TEST(test_sensor_without_busy_signal);
+    RUN_TEST(test_without_busy_signal_waits_the_full_time);
+    RUN_TEST(test_slow_conversion_waited_for);
+    RUN_TEST(test_conversion_timeout);
+    RUN_TEST(test_busy_without_a_conversion);
     RUN_TEST(test_swapped_sensor_learned_afresh);
     RUN_TEST(test_status_strings);
 #ifdef TEST_BITBANG

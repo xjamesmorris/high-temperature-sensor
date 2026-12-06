@@ -24,11 +24,13 @@ typedef struct {
     uint64_t rom;           // family code in the low byte, CRC in the high byte
     bool present;           // connected to the bus
     bool mute;              // answers reset but nothing after (contact lost)
-    bool signals_busy;      // holds the bus low while converting (MAX31850-like)
+    bool signals_busy;      // answers read slots with 0 while converting
+    uint32_t conversion_ms; // how long Convert T takes (72 ms by default)
     int ignore_converts;    // how many Convert T commands to miss
 
     uint8_t next[OWSIM_SCRATCHPAD_LEN];       // what the next conversion produces
-    uint8_t scratchpad[OWSIM_SCRATCHPAD_LEN]; // what Read Scratchpad returns
+    uint8_t scratchpad[OWSIM_SCRATCHPAD_LEN]; // what Read Scratchpad returns:
+                                              // next, once a conversion is done
 
     // Read Scratchpad number corrupt_read (1 = the next one) sends corrupt[]
     // instead. 0 = never.
@@ -39,6 +41,8 @@ typedef struct {
     int reads;              // Read Scratchpad commands
 
     // protocol state
+    bool converting;        // until done_us on the fake clock
+    uint64_t done_us;
     int state;
     int nbits;
     int phase;

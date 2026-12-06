@@ -99,6 +99,7 @@ static bool all_equal(const uint8_t *data, size_t len) {
 }
 
 ct1780_status_t ct1780_start(ct1780_t *dev) {
+    dev->conv = CT1780_CONV_IDLE;
     if (!dev->found && !ct1780_find(dev)) {
         return CT1780_NO_DEVICE;
     }
@@ -108,17 +109,40 @@ ct1780_status_t ct1780_start(ct1780_t *dev) {
     }
     onewire_write(dev->ow, CMD_CONVERT_T);
 
-    // Read slots: a converting MAX31850-style device answers 0, an idle bus
-    // reads 1. A device that has shown it signals busy but doesn't now has
-    // missed the command.
+    // Read slots: a converting device answers 0, an idle bus reads 1. A
+    // device that has shown it signals busy but doesn't now has missed the
+    // command.
     bool busy = onewire_read(dev->ow) != 0xff;
     if (busy) {
         dev->busy_seen = true;
+        dev->conv = CT1780_CONV_POLLING;
     } else if (dev->busy_seen) {
         dev->found = false;
         return CT1780_BUS_ERROR;
+    } else {
+        dev->conv = CT1780_CONV_TIMED;
     }
     return CT1780_OK;
+}
+
+bool ct1780_busy(ct1780_t *dev, uint32_t elapsed_ms) {
+    switch (dev->conv) {
+    case CT1780_CONV_POLLING:
+        if (elapsed_ms >= CT1780_CONVERSION_MS) {
+            return false; // given up: ct1780_fetch() reports it
+        }
+        // All 1s once it's done. A byte that reads partly 0 finished part
+        // way through: the next poll sees all 1s.
+        if (onewire_read(dev->ow) == 0xff) {
+            dev->conv = CT1780_CONV_DONE;
+            return false;
+        }
+        return true;
+    case CT1780_CONV_TIMED:
+        return elapsed_ms < CT1780_CONVERSION_MS;
+    default:
+        return false;
+    }
 }
 
 ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out) {
@@ -127,12 +151,22 @@ ct1780_status_t ct1780_read(ct1780_t *dev, ct1780_reading_t *out) {
         memset(out, 0, sizeof(*out));
         return status;
     }
-    hal_sleep_ms(CT1780_CONVERSION_MS);
+    uint64_t start_us = hal_time_us();
+    while (ct1780_busy(dev, (uint32_t)((hal_time_us() - start_us) / 1000))) {
+        hal_sleep_ms(CT1780_POLL_MS);
+    }
     return ct1780_fetch(dev, out);
 }
 
 ct1780_status_t ct1780_fetch(ct1780_t *dev, ct1780_reading_t *out) {
     memset(out, 0, sizeof(*out));
+    ct1780_conv_t conv = dev->conv;
+    dev->conv = CT1780_CONV_IDLE;
+    if (conv == CT1780_CONV_POLLING) {
+        // Still signalling busy at the timeout: a stuck bus or sensor
+        dev->found = false;
+        return CT1780_BUS_ERROR;
+    }
     uint8_t *sp = out->scratchpad;
     if (!dev->found || !read_scratchpad(dev, sp)) {
         dev->found = false;
@@ -171,7 +205,7 @@ const char *ct1780_status_str(ct1780_status_t status) {
     switch (status) {
     case CT1780_OK:           return "ok";
     case CT1780_NO_DEVICE:    return "no CT1780 found on the 1-Wire bus";
-    case CT1780_BUS_ERROR:    return "1-Wire bus error (bad or inconsistent read, or missed command)";
+    case CT1780_BUS_ERROR:    return "1-Wire bus error (bad or inconsistent read, missed command, or conversion timeout)";
     case CT1780_PROBE_FAULT:  return "thermocouple fault";
     case CT1780_OUT_OF_RANGE: return "reading out of range";
     }

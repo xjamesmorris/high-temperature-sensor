@@ -74,6 +74,7 @@ static bool sampled;                    // at least one read has been attempted
 static ct1780_status_t last_status = CT1780_OK;
 static bool have_reading;               // last_reading holds a CRC-valid read
 static ct1780_reading_t last_reading;
+static uint32_t last_conversion_ms;     // how long the last conversion took
 static ct1780_status_t last_reading_status;
 
 static uint32_t log_interval_s = LOG_INTERVAL_S;
@@ -119,21 +120,43 @@ static void oled_center_2x(int row, const char *str) {
     ssd1306_draw_string_2x((SSD1306_WIDTH - 16 * (int)strlen(str)) / 2, row, str);
 }
 
-// Four lines, centred top to bottom
+#if SSD1306_HEIGHT == 64
+// The title, double size across the top 16 pixel rows (yellow on two-colour
+// 0.96" modules), the probe status at double size, then the version and log
+// interval
 static void oled_banner(void) {
     if (!oled_ok) {
         return;
     }
-    const int top = (SSD1306_ROWS - 4) / 2;
-    char buf[17];
+    const char *title = "HT SENSOR";
+    char buf[32];
     ssd1306_clear();
-    oled_center(top, "HT SENSOR");
-    oled_center(top + 1, "V" HT_SENSOR_VERSION);
-    oled_center(top + 2, sensor.found ? "PROBE OK" : "NO PROBE");
-    snprintf(buf, sizeof(buf), "LOG %luS", (unsigned long)log_interval_s);
-    oled_center(top + 3, buf);
+    ssd1306_draw_string_2x_condensed((SSD1306_WIDTH - ssd1306_width_2x_condensed(title)) / 2,
+                                     0, title);
+    oled_center_2x(3, sensor.found ? "PROBE OK" : "NO PROBE");
+    snprintf(buf, sizeof(buf), "V%s  LOG %luS", HT_SENSOR_VERSION, (unsigned long)log_interval_s);
+    if (strlen(buf) > SSD1306_WIDTH / 8) {
+        snprintf(buf, sizeof(buf), "V%s LOG %luS", HT_SENSOR_VERSION, (unsigned long)log_interval_s);
+    }
+    oled_center(6, buf);
     oled_ok = ssd1306_show();
 }
+#else
+// Four lines, filling the screen
+static void oled_banner(void) {
+    if (!oled_ok) {
+        return;
+    }
+    char buf[17];
+    ssd1306_clear();
+    oled_center(0, "HT SENSOR");
+    oled_center(1, "V" HT_SENSOR_VERSION);
+    oled_center(2, sensor.found ? "PROBE OK" : "NO PROBE");
+    snprintf(buf, sizeof(buf), "LOG %luS", (unsigned long)log_interval_s);
+    oled_center(3, buf);
+    oled_ok = ssd1306_show();
+}
+#endif
 
 // Just the temperature, double size in the middle of the screen, or a short
 // status in its place when there's no valid reading
@@ -183,7 +206,9 @@ static void print_rom(uint64_t rom) {
     }
 }
 
+// e.g. "128x32 SSD1306 OLED ok"
 static void print_oled_state(void) {
+    printf("%dx%d SSD1306 OLED ", SSD1306_WIDTH, SSD1306_HEIGHT);
     if (oled_ok) {
         printf("ok\n");
     } else {
@@ -198,17 +223,21 @@ static void print_status(void) {
 
     printf("# ht-sensor %s: DFRobot Gravity CT1780 K-type thermocouple logger\n",
            HT_SENSOR_VERSION);
-    printf("# build: commit %s, %s, %dx%d OLED, %s\n", hal_info.commit, hal_info.board,
+    printf("# build: commit %s, %s, %dx%d SSD1306 OLED, %s\n", hal_info.commit, hal_info.board,
            SSD1306_WIDTH, SSD1306_HEIGHT, hal_info.sdk);
     if (watchdog_reset) {
         printf("# the last restart was the watchdog: the sampling loop had stalled\n");
     }
-    printf("# 1-Wire data on %s, OLED ", hal_info.ow_pin);
+    printf("# 1-Wire data on %s, ", hal_info.ow_pin);
     print_oled_state();
     if (sensor.found) {
         printf("# sensor ");
         print_rom(sensor.rom);
-        printf(", conversion busy signal %s\n", sensor.busy_seen ? "seen" : "not seen yet");
+        printf(", conversion busy signal %s", sensor.busy_seen ? "seen" : "not seen yet");
+        if (sampled && last_conversion_ms > 0) {
+            printf(", last conversion %lu ms", (unsigned long)last_conversion_ms);
+        }
+        printf("\n");
         announced_rom = sensor.rom;
     } else {
         printf("# sensor not found: check the wiring (see README)\n");
@@ -317,9 +346,10 @@ static void wait_until_ms(uint64_t when_ms) {
 
 // ---- main loop ----
 
-// Read the sensor once (~750 ms, with the console still running), log if
-// due, update the OLED, feed the watchdog. t is the whole second since boot
-// of this tick.
+// Read the sensor once (about 72 ms, or CT1780_CONVERSION_MS for a sensor
+// that doesn't signal busy, with the console still running), log if due,
+// update the OLED, feed the watchdog. t is the whole second since boot of
+// this tick.
 static void tick(uint32_t t) {
     // Decided now: an "i" command typed during the wait below must not drop
     // this tick's line
@@ -328,7 +358,13 @@ static void tick(uint32_t t) {
     ct1780_reading_t r;
     ct1780_status_t status = ct1780_start(&sensor);
     if (status == CT1780_OK) {
-        wait_until_ms(ms_since_boot() + CT1780_CONVERSION_MS);
+        uint64_t start_ms = ms_since_boot();
+        uint32_t elapsed_ms = 0;
+        while (ct1780_busy(&sensor, elapsed_ms)) {
+            wait_until_ms(ms_since_boot() + CT1780_POLL_MS);
+            elapsed_ms = (uint32_t)(ms_since_boot() - start_ms);
+        }
+        last_conversion_ms = elapsed_ms;
         status = ct1780_fetch(&sensor, &r);
     } else {
         memset(&r, 0, sizeof(r));
@@ -380,7 +416,7 @@ static void tick(uint32_t t) {
     oled_live(status, &r);
     if (oled_ok != oled_was_ok) {
         echo_break();
-        printf("# OLED ");
+        printf("# ");
         print_oled_state();
     }
 
