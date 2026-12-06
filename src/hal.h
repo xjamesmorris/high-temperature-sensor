@@ -65,7 +65,8 @@ void hal_watchdog_feed(void);
 void hal_i2c_init(uint32_t baud);
 
 // Write len bytes to the device at 7-bit address addr, in one transfer.
-// Returns false if it didn't acknowledge, or on a bus error or timeout.
+// Returns false if it didn't acknowledge, or on a bus error or timeout. Must
+// not wait without limit, e.g. on a bus whose SCL is held low.
 bool hal_i2c_write(uint8_t addr, const uint8_t *src, size_t len);
 
 // The most bytes hal_i2c_write() can send in one transfer
@@ -78,7 +79,8 @@ onewire_t *hal_onewire_init(void);
 
 // ---- errors ----
 
-// Report a fatal error on the console and stop
+// Report a fatal error on the console and stop, with the watchdog off so
+// the board stays stopped
 void hal_panic(const char *msg) __attribute__((noreturn));
 
 #ifdef __cplusplus

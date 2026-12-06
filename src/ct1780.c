@@ -56,7 +56,9 @@ bool ct1780_find(ct1780_t *dev) {
         }
         if (bytes[0] == CT1780_FAMILY_CODE && crc8(bytes, 7) == bytes[7]) {
             if (roms[i] != dev->rom) {
-                dev->busy_seen = false; // a different sensor: learn it afresh
+                // A different sensor: learn it afresh
+                dev->busy_seen = false;
+                dev->missed = 0;
             }
             dev->rom = roms[i];
             dev->found = true;
@@ -109,14 +111,21 @@ ct1780_status_t ct1780_start(ct1780_t *dev) {
     }
     onewire_write(dev->ow, CMD_CONVERT_T);
 
-    // Read slots: a converting device answers 0, an idle bus reads 1. A
-    // device that has shown it signals busy but doesn't now has missed the
-    // command.
-    bool busy = onewire_read(dev->ow) != 0xff;
-    if (busy) {
+    // Read slots: a converting device answers 0 in all 8, an idle bus reads
+    // 1 in all 8. A mix is a glitch and proves nothing either way.
+    uint8_t answer = onewire_read(dev->ow);
+    if (answer == 0x00) {
         dev->busy_seen = true;
+        dev->missed = 0;
         dev->conv = CT1780_CONV_POLLING;
-    } else if (dev->busy_seen) {
+    } else if (answer == 0xff && dev->busy_seen) {
+        // A device that has shown it signals busy, but doesn't now, has
+        // missed the command. If it keeps on not signalling, stop expecting
+        // it to, so it isn't locked out for good.
+        if (++dev->missed >= CT1780_MISSED_LIMIT) {
+            dev->busy_seen = false;
+            dev->missed = 0;
+        }
         dev->found = false;
         return CT1780_BUS_ERROR;
     } else {
@@ -128,16 +137,16 @@ ct1780_status_t ct1780_start(ct1780_t *dev) {
 bool ct1780_busy(ct1780_t *dev, uint32_t elapsed_ms) {
     switch (dev->conv) {
     case CT1780_CONV_POLLING:
-        if (elapsed_ms >= CT1780_CONVERSION_MS) {
-            return false; // given up: ct1780_fetch() reports it
-        }
         // All 1s once it's done. A byte that reads partly 0 finished part
-        // way through: the next poll sees all 1s.
+        // way through: the next poll sees all 1s. Asked before the time
+        // limit is checked, so a caller that was slow to poll isn't held
+        // against a conversion that has finished.
         if (onewire_read(dev->ow) == 0xff) {
             dev->conv = CT1780_CONV_DONE;
             return false;
         }
-        return true;
+        // Still busy: give up at the limit, and ct1780_fetch() reports it
+        return elapsed_ms < CT1780_CONVERSION_MS;
     case CT1780_CONV_TIMED:
         return elapsed_ms < CT1780_CONVERSION_MS;
     default:

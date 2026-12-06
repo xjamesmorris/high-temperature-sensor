@@ -136,6 +136,9 @@ static int device_output(const owsim_dev_t *dev) {
         }
         return 1;
     case S_CONVERTING:
+        if (dev->glitch_slot) {
+            return 0;
+        }
         return dev->signals_busy && dev->converting ? 0 : 1;
     default:
         return 1;
@@ -154,6 +157,10 @@ static void function_command(owsim_dev_t *dev, uint8_t cmd) {
         dev->converting = true;
         dev->done_us = fake_time_us + (uint64_t)dev->conversion_ms * 1000;
         dev->state = S_CONVERTING;
+        dev->glitch_slot = dev->glitch_converts > 0;
+        if (dev->glitch_slot) {
+            dev->glitch_converts--;
+        }
         return;
     case CMD_READ_SCRATCHPAD:
         dev->reads++;
@@ -242,6 +249,9 @@ static void device_observe(owsim_dev_t *dev, int bus) {
         if (dev->tx_pos < dev->tx_bits) {
             dev->tx_pos++;
         }
+        return;
+    case S_CONVERTING:
+        dev->glitch_slot = false;
         return;
     default:
         return;

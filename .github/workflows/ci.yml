@@ -154,7 +154,10 @@ jobs:
               exit 1
           fi
 
+      # Not for pull requests, so every downloadable image is from a pushed
+      # branch of this repository, not from someone's fork
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
         with:
           name: ht-sensor-pico2-${{ github.sha }}
           path: |
@@ -171,6 +174,11 @@ jobs:
         shell: bash
     env:
       ARDUINO_CLI_VERSION: 1.6.0
+      # The core in ports/arduino/ht-sensor/sketch.yaml, and the SHA-256 of
+      # its archive. Adafruit's index isn't signed, so it isn't trusted to
+      # say what the archive should be.
+      CORE_VERSION: 1.7.17
+      CORE_SHA256: 4cdf74e3a261dadd2f3a6f2b62338c180f54d2d560af5670fa602b60d4638466
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,8 +195,23 @@ jobs:
           tar xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/arduino-cli"
           echo "$RUNNER_TEMP/arduino-cli" >> "$GITHUB_PATH"
 
-      # The profile in ports/arduino/ht-sensor/sketch.yaml pins the core;
-      # arduino-cli checks each download against the core index's SHA-256
+      # arduino-cli checks the core's download against the index's SHA-256,
+      # so check that the index gives the pinned one, before anything from
+      # the core runs
+      - name: Check Adafruit's index gives the pinned core
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/adafruit_index.json" \
+              https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+          got=$(jq -r --arg v "$CORE_VERSION" '.packages[].platforms[]
+              | select(.architecture == "samd" and .version == $v) | .checksum' \
+              "$RUNNER_TEMP/adafruit_index.json")
+          if [ "$got" != "SHA-256:$CORE_SHA256" ]; then
+              echo "::error::adafruit:samd $CORE_VERSION: the index gives '$got', not the pinned SHA-256"
+              exit 1
+          fi
+          grep -qF "adafruit:samd ($CORE_VERSION)" ports/arduino/ht-sensor/sketch.yaml ||
+              { echo "::error::sketch.yaml doesn't pin adafruit:samd $CORE_VERSION"; exit 1; }
+
       - name: Build
         run: |
           for h in 32 64; do
@@ -202,7 +225,13 @@ jobs:
               exit 1
           fi
 
+      - name: The core used is the pinned one
+        run: |
+          echo "$CORE_SHA256  $HOME/.arduino15/staging/packages/adafruit-samd-$CORE_VERSION.tar.bz2" |
+              sha256sum -c --quiet -
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
         with:
           name: ht-sensor-feather_m0-${{ github.sha }}
           path: |

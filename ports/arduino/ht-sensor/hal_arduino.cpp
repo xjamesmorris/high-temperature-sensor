@@ -183,23 +183,85 @@ void hal_watchdog_feed(void) {
 
 // ---- I2C ----
 
-void hal_i2c_init(uint32_t baud) {
-    Wire.begin();
-    Wire.setClock(baud);
+// Wire sets up the SERCOM, its pins and clock, but its transfers wait on the
+// bus with no time limit: SCL held low (a short, a faulty module, or one
+// wired in the wrong order) would hang the firmware for good. So transfers go
+// straight to Wire's SERCOM, every wait has a deadline, and a transfer that
+// times out resets the SERCOM. SERCOM3 is Wire's on the Feather M0 and the
+// Arduino Zero; set HT_I2C_SERCOM for a board that uses another.
+#ifndef HT_I2C_SERCOM
+#define HT_I2C_SERCOM SERCOM3
+#endif
+
+// The longest wait for one byte: 90 us at 100 kHz
+#define I2C_BYTE_TIMEOUT_US 1000
+
+static SercomI2cm *const i2cm = &HT_I2C_SERCOM->I2CM;
+static uint32_t i2c_baud;
+static bool i2c_direct; // false: HT_I2C_SERCOM isn't Wire's, so use Wire
+
+static void i2c_setup(void) {
+    Wire.begin();   // resets the SERCOM and sets the bus idle
+    Wire.setClock(i2c_baud);
     pull_up(PIN_WIRE_SDA);
     pull_up(PIN_WIRE_SCL);
+    i2c_direct = i2cm->CTRLA.bit.ENABLE &&
+                 i2cm->CTRLA.bit.MODE == SERCOM_I2CM_CTRLA_MODE_I2C_MASTER_Val;
+}
+
+void hal_i2c_init(uint32_t baud) {
+    i2c_baud = baud;
+    i2c_setup();
+}
+
+// Wait until the byte just sent (address or data) is done; false on a bus
+// error, lost arbitration, a NACK, or no progress for I2C_BYTE_TIMEOUT_US
+static bool i2c_byte_done(void) {
+    uint32_t start = micros();
+    while (!i2cm->INTFLAG.bit.MB) {
+        if (i2cm->INTFLAG.bit.ERROR || micros() - start > I2C_BYTE_TIMEOUT_US) {
+            return false;
+        }
+    }
+    return !(i2cm->STATUS.reg &
+             (SERCOM_I2CM_STATUS_BUSERR | SERCOM_I2CM_STATUS_ARBLOST | SERCOM_I2CM_STATUS_RXNACK));
 }
 
 bool hal_i2c_write(uint8_t addr, const uint8_t *src, size_t len) {
-    Wire.beginTransmission(addr);
-    size_t n = Wire.write(src, len);
-    uint8_t err = Wire.endTransmission();
-    return n == len && err == 0;
+    if (!i2c_direct) {
+        Wire.beginTransmission(addr);
+        size_t n = Wire.write(src, len);
+        return Wire.endTransmission() == 0 && n == len;
+    }
+    // Writing ADDR or DATA clears the MB flag and starts the next byte
+    i2cm->ADDR.reg = SERCOM_I2CM_ADDR_ADDR((uint32_t)addr << 1);
+    bool ok = i2c_byte_done();
+    for (size_t i = 0; ok && i < len; i++) {
+        i2cm->DATA.reg = src[i];
+        ok = i2c_byte_done();
+    }
+    if (ok) {
+        i2cm->CTRLB.bit.CMD = 3; // stop
+        uint32_t start = micros();
+        while (i2cm->SYNCBUSY.bit.SYSOP) {
+            if (micros() - start > I2C_BYTE_TIMEOUT_US) {
+                ok = false;
+                break;
+            }
+        }
+    }
+    if (!ok) {
+        // Start again from a clean SERCOM: whatever the bus is doing, the
+        // next transfer begins with the bus marked idle
+        Wire.end();
+        i2c_setup();
+    }
+    return ok;
 }
 
-// Wire's transmit buffer is a 256-byte ring buffer, which holds 255
+// No transmit buffer in the way: a whole frame can go in one transfer
 size_t hal_i2c_max_write(void) {
-    return 255;
+    return SIZE_MAX;
 }
 
 // ---- 1-Wire ----
@@ -264,8 +326,11 @@ void owbb_irq_restore(uint32_t state) {
 // ---- errors ----
 
 // Repeat the message, so a terminal opened later still sees it, and blink
-// the LED
+// the LED. Stops for good: the watchdog is turned off.
 void hal_panic(const char *msg) {
+    WDT->CTRL.reg = 0;
+    while (WDT->STATUS.bit.SYNCBUSY) {
+    }
     pinMode(LED_BUILTIN, OUTPUT);
     while (true) {
         printf("*** PANIC ***\n%s\n", msg);

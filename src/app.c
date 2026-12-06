@@ -27,16 +27,19 @@
 #endif
 #define LOG_INTERVAL_MIN_S 1
 #define LOG_INTERVAL_MAX_S 3600
+#if LOG_INTERVAL_S < LOG_INTERVAL_MIN_S || LOG_INTERVAL_S > LOG_INTERVAL_MAX_S
+#error "LOG_INTERVAL_S must be 1-3600"
+#endif
 
 // How long the startup banner stays on the OLED, counted from boot
 #ifndef BANNER_MS
 #define BANNER_MS 3000
 #endif
 
-// I2C clock for the OLED. The PiOLED has no pull-up resistors on SDA/SCL (a
-// Raspberry Pi provides them), so this relies on the microcontroller's weak
-// internal pull-ups and runs at 100 kHz. With external 4.7k pull-ups to 3.3V
-// it can be raised to 400 kHz.
+// I2C clock for the OLED. The firmware turns on the microcontroller's weak
+// internal pull-ups, but a display without its own, such as the PiOLED, needs
+// 4.7k resistors from SDA and SCL to 3.3V as well (see the README). With
+// those it could run at 400 kHz.
 #ifndef OLED_I2C_BAUD
 #define OLED_I2C_BAUD 100000
 #endif
@@ -426,6 +429,8 @@ static void tick(uint32_t t) {
 
 void app_setup(void) {
     watchdog_reset = hal_watchdog_caused_reboot();
+    // From here on a stall reboots the board, e.g. a bus that hangs
+    hal_watchdog_enable(WATCHDOG_MS);
     hal_i2c_init(OLED_I2C_BAUD);
     ow_bus = hal_onewire_init();
     if (ow_bus != NULL) {
@@ -441,17 +446,21 @@ void app_setup(void) {
     oled_ok = oled_try_init();
     oled_banner();
 
-    hal_console_init();
+    hal_watchdog_feed();
+    hal_console_init();     // up to 3 s, waiting for a USB host
+    hal_watchdog_feed();
     if (ow_bus == NULL) {
         hal_panic("ht-sensor: couldn't set up the 1-Wire bus");
     }
     print_status();
     printf("seconds,temp_c\n");
 
-    wait_until_ms(BANNER_MS);
-
-    // From here on a stalled sampling loop reboots the board
-    hal_watchdog_enable(WATCHDOG_MS);
+    // Keep the console going until the banner's time is up, feeding the
+    // watchdog so a long BANNER_MS can't trip it
+    for (uint64_t t = ms_since_boot(); t < BANNER_MS; t = ms_since_boot()) {
+        wait_until_ms(t + 100 < BANNER_MS ? t + 100 : BANNER_MS);
+        hal_watchdog_feed();
+    }
     next_oled_init_s = seconds_since_boot() + OLED_REINIT_S;
 
     // Sample once a second on whole seconds since boot; log lines land on

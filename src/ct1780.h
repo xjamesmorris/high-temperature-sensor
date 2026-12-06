@@ -21,10 +21,13 @@
 // Integrity checks beyond the vendor library's CRC and stuck-bus tests:
 //   - the scratchpad is read twice, and the two copies must match, so a
 //     corrupted read that happens to pass the 8-bit CRC is still rejected
-//   - straight after Convert T the driver reads the bus to see the busy
-//     signal. Once the sensor has been seen to give it, a Convert T with no
-//     busy response counts as a bus error, so a missed command can't pass off
-//     the previous reading as a new one.
+//   - straight after Convert T the driver reads 8 slots to see the busy
+//     signal: all 0 is busy, all 1 is not, anything else is a glitch and
+//     proves nothing. Once the sensor has been seen to give it, a Convert T
+//     with no busy response counts as a bus error, so a missed command can't
+//     pass off the previous reading as a new one. After CT1780_MISSED_LIMIT
+//     of those in a row the driver stops expecting it, so a sensor that
+//     stops signalling isn't locked out.
 //   - a conversion that signals busy for longer than CT1780_CONVERSION_MS
 //     counts as a bus error too
 
@@ -64,6 +67,7 @@ typedef struct {
     bool found;     // rom holds the address of a CT1780 on the bus
     uint64_t rom;   // 64-bit ROM code, family code in the low byte
     bool busy_seen; // this sensor has signalled busy during a conversion
+    uint8_t missed; // Convert Ts in a row with no busy signal, once busy_seen
     ct1780_conv_t conv;
 } ct1780_t;
 
@@ -89,6 +93,10 @@ bool ct1780_find(ct1780_t *dev);
 // How often to ask a sensor that signals busy whether it's done
 #define CT1780_POLL_MS 5
 
+// Convert Ts in a row without the busy signal, from a sensor that has given
+// it, before the driver stops expecting it
+#define CT1780_MISSED_LIMIT 3
+
 // A reading is taken in steps so the caller can do other work while the
 // sensor converts: ct1780_start(), then ct1780_busy() every CT1780_POLL_MS
 // until it returns false, then ct1780_fetch(). Nothing else may use the bus
@@ -101,9 +109,9 @@ ct1780_status_t ct1780_start(ct1780_t *dev);
 
 // Whether the conversion started by ct1780_start() is still running.
 // elapsed_ms is the time since ct1780_start() returned. A sensor that
-// signals busy is asked (8 read slots, under 1 ms); one that doesn't is
-// taken to be busy until CT1780_CONVERSION_MS. Either way, false from
-// CT1780_CONVERSION_MS on.
+// signals busy is asked (8 read slots, under 1 ms), and is given up on if
+// it's still busy at CT1780_CONVERSION_MS; one that doesn't signal is taken
+// to be busy until CT1780_CONVERSION_MS.
 bool ct1780_busy(ct1780_t *dev, uint32_t elapsed_ms);
 
 // Read and decode the result of the conversion started by ct1780_start().

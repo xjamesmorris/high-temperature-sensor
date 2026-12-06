@@ -114,16 +114,18 @@ static const char *run_tick(uint32_t t) {
     return capture_end();
 }
 
-// Boot and run the main loop until watchdog_update() number `ticks`.
-// Returns 1 if it got there, 2 if it panicked.
+// Boot and run the main loop until its watchdog_update() number `ticks`
+// (setup's own don't count). Returns 1 if it got there, 2 if it panicked.
 static int run_firmware(int ticks, const char **out) {
     static jmp_buf env;
     fake_exit = &env;
-    fake_exit_after_updates = ticks;
+    fake_exit_after_updates = -1;
     capture_start();
     int how = setjmp(env);
     if (how == 0) {
         app_setup();
+        fake_watchdog_updates = 0;
+        fake_exit_after_updates = ticks;
         while (true) {
             app_loop();
         }
@@ -440,6 +442,8 @@ static void test_boot_and_log(void) {
         CHECK_STR(data, "\nseconds,temp_c\n5,21.50\n10,21.50\n15,21.50\n");
     }
     CHECK_INT(fake_watchdog_ms, 5000);
+    // On from the start, so a hung bus in setup reboots the board too
+    CHECK_INT(fake_watchdog_ms_at_i2c_init, 5000);
     CHECK_INT(fake_i2c_baud, 100000);
     CHECK(fake_gpio_pulled_up[4] && fake_gpio_pulled_up[5]);
     CHECK(fake_gpio_pulled_up[19]);
@@ -479,6 +483,7 @@ static void test_boot_without_pio(void) {
     const char *out;
     CHECK_INT(run_firmware(1, &out), 2);
     CHECK_STR(fake_panic_msg, "ht-sensor: couldn't set up the 1-Wire bus");
+    CHECK_INT(fake_watchdog_ms, 0); // stays stopped, not rebooting
 }
 
 static void test_sensor_notices(void) {

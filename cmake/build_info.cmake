@@ -3,7 +3,8 @@
 #
 # Writes build_info.h, naming the git commit the firmware is built from, with
 # "-dirty" if the tree has uncommitted changes, or "unknown" outside a git
-# checkout. CMakeLists.txt runs this on every build. The header only changes,
+# checkout. Tag names can hold characters that would break the C string, so a
+# name with anything but letters, digits, '.', '_' and '-' becomes "unknown". CMakeLists.txt runs this on every build. The header only changes,
 # and main.c is only rebuilt, when that name does.
 #
 #   cmake -DSRC=<source dir> -DOUT=<header path> -P build_info.cmake
@@ -18,7 +19,7 @@ if(GIT_FOUND)
         OUTPUT_STRIP_TRAILING_WHITESPACE
         RESULT_VARIABLE rc
         ERROR_QUIET)
-    if(rc EQUAL 0 AND NOT out STREQUAL "")
+    if(rc EQUAL 0 AND out MATCHES "^[0-9A-Za-z._-]+$")
         set(commit "${out}")
     endif()
 endif()

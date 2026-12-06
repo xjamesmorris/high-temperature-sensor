@@ -30,6 +30,7 @@ int fake_oled_frames;
 int fake_oled_data_writes;
 static size_t oled_data_pos;            // where the next display data goes
 uint fake_i2c_baud;
+uint32_t fake_watchdog_ms_at_i2c_init;
 bool fake_watchdog_caused_reboot;
 uint32_t fake_watchdog_ms;
 int fake_watchdog_updates;
@@ -69,6 +70,7 @@ void fake_reset(void) {
     fake_oled_data_writes = 0;
     oled_data_pos = 0;
     fake_i2c_baud = 0;
+    fake_watchdog_ms_at_i2c_init = 0;
     fake_watchdog_caused_reboot = false;
     fake_watchdog_ms = 0;
     fake_watchdog_updates = 0;
@@ -258,6 +260,7 @@ void pio_sm_exec_wait_blocking(PIO pio, uint sm, uint instr) {
 // ---- I2C, with an SSD1306 at 0x3C ----
 
 uint i2c_init(i2c_inst_t *i2c, uint baudrate) {
+    fake_watchdog_ms_at_i2c_init = fake_watchdog_ms;
     (void)i2c;
     fake_i2c_baud = baudrate;
     return baudrate;
@@ -316,6 +319,10 @@ int i2c_write_timeout_per_char_us(i2c_inst_t *i2c, uint8_t addr, const uint8_t *
 
 bool watchdog_enable_caused_reboot(void) {
     return fake_watchdog_caused_reboot;
+}
+
+void watchdog_disable(void) {
+    fake_watchdog_ms = 0;
 }
 
 void watchdog_enable(uint32_t delay_ms, bool pause_on_debug) {

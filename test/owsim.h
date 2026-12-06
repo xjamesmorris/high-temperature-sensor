@@ -27,6 +27,9 @@ typedef struct {
     bool signals_busy;      // answers read slots with 0 while converting
     uint32_t conversion_ms; // how long Convert T takes (72 ms by default)
     int ignore_converts;    // how many Convert T commands to miss
+    int glitch_converts;    // how many Convert Ts to follow with a read slot
+                            // that reads 0, as a noise spike would
+    bool glitch_slot;       // the next read slot reads 0
 
     uint8_t next[OWSIM_SCRATCHPAD_LEN];       // what the next conversion produces
     uint8_t scratchpad[OWSIM_SCRATCHPAD_LEN]; // what Read Scratchpad returns:

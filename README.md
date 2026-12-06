@@ -186,7 +186,8 @@ make -C ports/arduino upload PORT=/dev/cu.usbmodem1101 OLED_HEIGHT=64
 The profile in `ports/arduino/ht-sensor/sketch.yaml` pins the Adafruit SAMD
 core, 1.7.17. The first build downloads it and its toolchain into
 arduino-cli's own data directory, separate from the cores the Arduino IDE has
-installed.
+installed. CI also pins the core archive's SHA-256, since Adafruit's board
+index, which arduino-cli checks downloads against, isn't signed.
 
 To find the port, run `arduino-cli board list`. `upload` resets the Feather
 into its bootloader and flashes it with bossac. If it can't find the board,
@@ -270,7 +271,9 @@ same Pico SDK, toolchain and picotool as the VS Code extension, and for the
 Feather M0 with arduino-cli and the pinned core. It fails on any compiler
 warning in this repository's code, and keeps the firmware files as
 downloads on the run's page: `ht-sensor.uf2` and `.elf` for the Pico,
-`ht-sensor.ino.bin`, `.hex` and `.elf` for the Feather.
+`ht-sensor.ino.bin`, `.hex` and `.elf` for the Feather. Pull request runs
+build the firmware but don't keep it, so every download comes from a branch
+pushed to this repository.
 
 ## Serial output
 
@@ -364,6 +367,16 @@ SAMD21's watchdog only has timeouts that are powers of two, so on the Feather
 it is the next one down, 4.1 s. The banner after such a reboot includes
 `# the last restart was the watchdog: the sampling loop had stalled`.
 
+The watchdog starts first thing at boot, so a hang while setting up, e.g. on
+the I2C bus, reboots the board too. A fatal error at boot, such as the 1-Wire
+bus failing to set up, turns it off again, so the board stays stopped with
+the message on the console rather than rebooting over and over.
+
+I2C transfers have time limits on both boards, so a display bus that's stuck,
+e.g. SCL held low by a faulty module or a wiring mistake, just means no
+display: the sensor is still read and logged. The Feather's Arduino core waits
+without a limit, so its port drives the SAMD21's I2C peripheral itself.
+
 ## Build-time options
 
 To change a default on the Pico, add the define to
@@ -414,18 +427,23 @@ Rather than DFRobot's fixed 750 ms, the driver polls the busy signal every
 5 ms and reads the result as soon as the sensor says it's done, so a reading
 takes about 75 ms. `?` shows how long the last conversion took. A sensor that
 never signals busy gets the full 750 ms, and one still signalling busy after
-750 ms is reported as a bus error.
+750 ms is reported as a bus error. Each poll asks the sensor before checking
+the time, so a poll that comes late, e.g. after a slow USB terminal held up
+printing, still gets the finished reading.
 
 On top of the vendor library's checks, the driver:
 
 - Reads the scratchpad twice and rejects the reading unless the two copies
   match. An 8-bit CRC lets about 1 in 256 corrupted reads through; noise is
   very unlikely to corrupt both copies the same way.
-- Reads the bus straight after Convert T. A MAX31850-style device holds it low
-  while converting. Once a sensor has been seen to do that, a Convert T with
-  no busy response is a missed command, so the old reading isn't reported as
+- Reads 8 slots straight after Convert T. A MAX31850-style device holds the
+  bus low in all of them while converting; a mix of 0s and 1s is noise and
+  is ignored. Once a sensor has been seen to signal busy, a Convert T with no
+  busy response is a missed command, so the old reading isn't reported as
   new. `?` shows whether the busy signal has been seen. If it is never seen,
   the CT1780 doesn't signal busy, and this check and the polling stay off.
+  If a sensor that signalled busy misses 3 Convert Ts in a row, the driver
+  stops expecting the signal rather than reporting bus errors for good.
 - Searches up to 16 1-Wire devices for a CT1780, so other sensors on the same
   bus don't hide it.
 

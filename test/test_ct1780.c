@@ -390,6 +390,80 @@ static void test_busy_without_a_conversion(void) {
     CHECK_INT(ct1780_fetch(&dev, &r), CT1780_OK);
 }
 
+// A noise spike in the first read slot after Convert T, from a sensor that
+// doesn't signal busy: it mustn't be taken for the busy signal, or every
+// later reading would count as a missed command
+static void test_glitch_not_taken_for_busy(void) {
+    owsim_dev_t *sim = add_ct1780(21);
+    sim->signals_busy = false;
+    sim->glitch_converts = 1;
+    init();
+    ct1780_reading_t r;
+    CHECK_INT(read_with(sim, 30.0, &r), CT1780_OK);
+    CHECK_DOUBLE(r.temp_c, 30.0);
+    CHECK(!dev.busy_seen);
+    for (int i = 0; i < 5; i++) {
+        CHECK_INT(read_with(sim, 31.0 + i, &r), CT1780_OK);
+        CHECK_DOUBLE(r.temp_c, 31.0 + i);
+    }
+}
+
+// A sensor that signalled busy and then stops: after CT1780_MISSED_LIMIT
+// bus errors in a row it's read the timed way, rather than locked out
+static void test_stops_signalling_busy(void) {
+    owsim_dev_t *sim = add_ct1780(22);
+    init();
+    ct1780_reading_t r;
+    CHECK_INT(read_with(sim, 30.0, &r), CT1780_OK);
+    CHECK(dev.busy_seen);
+
+    sim->signals_busy = false;
+    for (int i = 0; i < CT1780_MISSED_LIMIT; i++) {
+        CHECK_INT(read_with(sim, 31.0, &r), CT1780_BUS_ERROR);
+    }
+    CHECK(!dev.busy_seen);
+    CHECK_INT(read_with(sim, 32.0, &r), CT1780_OK);
+    CHECK_DOUBLE(r.temp_c, 32.0);
+    CHECK_INT(read_with(sim, 33.0, &r), CT1780_OK);
+    CHECK_DOUBLE(r.temp_c, 33.0);
+
+    // It signals busy again: learned again
+    sim->signals_busy = true;
+    CHECK_INT(read_with(sim, 34.0, &r), CT1780_OK);
+    CHECK(dev.busy_seen);
+}
+
+// One missed Convert T doesn't count towards the limit once the next one is
+// answered: the count is of misses in a row
+static void test_missed_count_resets(void) {
+    owsim_dev_t *sim = add_ct1780(23);
+    init();
+    ct1780_reading_t r;
+    CHECK_INT(read_with(sim, 30.0, &r), CT1780_OK);
+    for (int i = 0; i < 2 * CT1780_MISSED_LIMIT; i++) {
+        sim->ignore_converts = 1;
+        CHECK_INT(read_with(sim, 31.0, &r), CT1780_BUS_ERROR);
+        CHECK_INT(read_with(sim, 32.0, &r), CT1780_OK);
+        CHECK(dev.busy_seen);
+    }
+}
+
+// A caller that polls late isn't held to the time limit if the conversion
+// has finished: the bus is asked first
+static void test_late_poll_after_done(void) {
+    owsim_dev_t *sim = add_ct1780(24);
+    init();
+    CHECK_INT(ct1780_start(&dev), CT1780_OK);
+    CHECK(dev.conv == CT1780_CONV_POLLING);
+    fake_time_us += 760 * 1000; // e.g. a slow USB host held up printing
+    owsim_set_reading(sim, 35.0, 24.0, false, 0, 3);
+    CHECK(!ct1780_busy(&dev, 760));
+    CHECK(dev.conv == CT1780_CONV_DONE);
+    ct1780_reading_t r;
+    CHECK_INT(ct1780_fetch(&dev, &r), CT1780_OK);
+    CHECK(dev.found);
+}
+
 static void test_swapped_sensor_learned_afresh(void) {
     owsim_dev_t *a = add_ct1780(15);
     init();
@@ -448,6 +522,10 @@ int main(void) {
     RUN_TEST(test_slow_conversion_waited_for);
     RUN_TEST(test_conversion_timeout);
     RUN_TEST(test_busy_without_a_conversion);
+    RUN_TEST(test_glitch_not_taken_for_busy);
+    RUN_TEST(test_stops_signalling_busy);
+    RUN_TEST(test_missed_count_resets);
+    RUN_TEST(test_late_poll_after_done);
     RUN_TEST(test_swapped_sensor_learned_afresh);
     RUN_TEST(test_status_strings);
 #ifdef TEST_BITBANG

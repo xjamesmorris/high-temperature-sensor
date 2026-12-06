@@ -134,6 +134,8 @@ onewire_t *hal_onewire_init(void) {
 
 // ---- errors ----
 
+// Stops for good: the watchdog is turned off
 void hal_panic(const char *msg) {
+    watchdog_disable();
     panic("%s", msg);
 }
